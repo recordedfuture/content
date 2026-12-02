@@ -12,13 +12,19 @@ from CommonServerUserPython import *  # noqa: F401,F403
 
 STATUS_TO_RETRY = [500, 501, 502, 503, 504]
 LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
+LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
+LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
+LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 
 __version__ = "1.0.0"
 INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
 
 
-class LookupReputationNoResultsError(DemistoException):
+class LookupNoResultsError(DemistoException):
     pass
+
+
+LookupReputationNoResultsError = LookupNoResultsError
 
 
 # ---------------------------------------------------------------------------
@@ -87,15 +93,16 @@ class Client(BaseClient):
             timeout=60,
         )
 
-    def lookup_reputation(
+    def _lookup(
         self,
         *,
+        url_suffix: str,
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         try:
             backend_response = self._http_request(
                 method="post",
-                url_suffix=LOOKUP_REPUTATION_PATH,
+                url_suffix=url_suffix,
                 json_data=lookup_payload,
                 timeout=120,
                 retries=3,
@@ -103,9 +110,7 @@ class Client(BaseClient):
             )
         except DemistoException as err:
             if _is_lookup_not_found_error(error=err):
-                raise LookupReputationNoResultsError(
-                    "No results found."
-                ) from err
+                raise LookupNoResultsError("No results found.") from err
             raise
 
         if not isinstance(backend_response, dict):
@@ -113,6 +118,26 @@ class Client(BaseClient):
         if backend_response.get("return_error"):
             return_error(**backend_response["return_error"])
         return backend_response
+
+    def lookup_reputation(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._lookup(
+            url_suffix=LOOKUP_REPUTATION_PATH,
+            lookup_payload=lookup_payload,
+        )
+
+    def lookup_intelligence(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._lookup(
+            url_suffix=LOOKUP_INTELLIGENCE_PATH,
+            lookup_payload=lookup_payload,
+        )
 
 
 def _is_lookup_not_found_error(*, error: DemistoException) -> bool:
@@ -366,16 +391,22 @@ def lookup_command(
     command_args: dict[str, Any],
     calling_context: dict[str, Any] | None,
 ) -> list[CommandResults]:
+    lookup_payload = _build_lookup_payload(
+        demisto_params=demisto_params,
+        command=command,
+        command_args=command_args,
+        calling_context=calling_context,
+    )
     try:
-        backend_response = client.lookup_reputation(
-            lookup_payload=_build_lookup_payload(
-                demisto_params=demisto_params,
-                command=command,
-                command_args=command_args,
-                calling_context=calling_context,
+        if command == LOOKUP_INTELLIGENCE_COMMAND:
+            backend_response = client.lookup_intelligence(
+                lookup_payload=lookup_payload
             )
-        )
-    except LookupReputationNoResultsError:
+        else:
+            backend_response = client.lookup_reputation(
+                lookup_payload=lookup_payload
+            )
+    except LookupNoResultsError:
         return [_build_no_results_command_result()]
 
     return _process_lookup_response(lookup_response=backend_response)
@@ -437,7 +468,10 @@ def main() -> None:
 
         if command == "test-module":
             return_results(test_module_command(client=client))
-        elif command in ["ip", "domain", "url", "file", "cve"]:
+        elif command in (
+            *LOOKUP_REPUTATION_COMMANDS,
+            LOOKUP_INTELLIGENCE_COMMAND,
+        ):
             return_results(
                 lookup_command(
                     client=client,

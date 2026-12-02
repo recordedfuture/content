@@ -30,6 +30,9 @@ class StubLookupClient:
     captured_lookup_payloads: list[dict[str, Any]] = field(
         default_factory=list
     )
+    captured_intelligence_payloads: list[dict[str, Any]] = field(
+        default_factory=list
+    )
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -38,6 +41,14 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_lookup_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def lookup_intelligence(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_intelligence_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -444,3 +455,108 @@ def test_test_module_command_returns_backend_error_message() -> None:
         )
 
     assert str(error.value) == "Failed due to - HTTP 401 Unauthorized"
+
+
+def test_lookup_command_routes_rf_intelligence_to_intelligence_endpoint() -> (
+    None
+):
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.IP",
+                    "outputs_key_field": "name",
+                    "readable_output": "### IP Intelligence",
+                    "raw_response": {
+                        "outputs": {"name": "8.8.8.8", "riskScore": 72},
+                        "intelligence": {"data": {"entity": {"name": "8.8.8.8"}}},
+                    },
+                    "indicator": {
+                        "type": "ip",
+                        "ip": "8.8.8.8",
+                        "asn": "AS15169",
+                        "as_owner": "Google LLC",
+                        "geo_country": "United States",
+                        "dbot_score": {
+                            "indicator": "8.8.8.8",
+                            "indicator_type": "ip",
+                            "integration_name": "Recorded Future Intelligence",
+                            "score": RecordedFutureIntelligence.Common.DBotScore.BAD,
+                            "reliability": "B - Usually reliable",
+                        },
+                    },
+                },
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-intelligence",
+        command_args={
+            "entity_name": "8.8.8.8",
+            "entity_type": "ip",
+            "fetch_analyst_notes": "yes",
+            "fetch_links": "yes",
+        },
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_intelligence_payloads) == 1
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert len(command_results) == 1
+
+    primary_indicator = cast(Any, command_results[0].indicator)
+    assert primary_indicator.ip == "8.8.8.8"
+    assert primary_indicator.asn == "AS15169"
+    assert primary_indicator.as_owner == "Google LLC"
+    assert primary_indicator.geo_country == "United States"
+    assert (
+        _get_indicator_score(indicator=primary_indicator)
+        == RecordedFutureIntelligence.Common.DBotScore.BAD
+    )
+    assert command_results[0].outputs == {"name": "8.8.8.8", "riskScore": 72}
+    assert command_results[0].raw_response["intelligence"] == {
+        "data": {"entity": {"name": "8.8.8.8"}}
+    }
+
+
+def test_rf_intelligence_returns_no_results_entry_for_backend_404() -> None:
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=NotFoundLookupClient(),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-intelligence",
+        command_args={"entity_name": "10.0.0.1", "entity_type": "ip"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No results found."
+
+
+def test_rf_intelligence_handles_malware_action_without_indicator() -> None:
+    command_results = RecordedFutureIntelligence._process_lookup_response(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.Malware",
+                    "outputs_key_field": "name",
+                    "readable_output": "### Malware Intelligence",
+                    "raw_response": {
+                        "outputs": {
+                            "id": "dnscjt",
+                            "name": "EmotetMost",
+                            "categories": [{"id": "cat1", "name": "Trojan"}],
+                        },
+                        "intelligence": {"data": {"entity": {"id": "dnscjt"}}},
+                    },
+                }
+            ]
+        }
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].indicator is None
+    assert command_results[0].outputs_prefix == "RecordedFuture.Malware"
+    assert command_results[0].outputs["name"] == "EmotetMost"

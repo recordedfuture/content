@@ -5,7 +5,7 @@ name: Recorded Future Intelligence
 display: Recorded Future Intelligence
 category: Data Enrichment & Threat Intelligence
 provider: Mastercard
-description: Get quick reputation and risk context for IPs, domains, URLs, files, and CVEs from Recorded Future.
+description: Get reputation and detailed threat intelligence for IPs, domains, URLs, files, CVEs, and malware from Recorded Future.
 sectionorder:
   - Connect
   - Collect
@@ -629,6 +629,540 @@ script:
         - contextPath: RecordedFuture.CVE.portalUrl
           description: Recorded Future intelligence card URL.
           type: string
+
+    - name: rf-intelligence
+      description: Get detailed threat intelligence for an IP, Domain, CVE, URL, File, or Malware entity.
+      arguments:
+        - name: entity_name
+          required: true
+          default: true
+          description: The value of the entity for which to fetch intelligence. Supported hash types are MD5, SHA1, SHA256, SHA512, CRC32, and CTPH. Vulnerability supports CVEs.
+        - name: entity_type
+          required: true
+          description: The type of entity for which to fetch intelligence.
+          auto: PREDEFINED
+          predefined:
+            - ip
+            - domain
+            - file
+            - url
+            - cve
+            - malware
+        - name: fetch_analyst_notes
+          required: false
+          description: Whether to fetch analyst notes.
+          auto: PREDEFINED
+          defaultValue: 'no'
+          predefined:
+            - 'no'
+            - 'yes'
+        - name: fetch_links
+          required: false
+          description: Whether to fetch entity links.
+          auto: PREDEFINED
+          defaultValue: 'no'
+          predefined:
+            - 'no'
+            - 'yes'
+      outputs:
+        - contextPath: DBotScore.Indicator
+          description: The indicator that was tested.
+          type: string
+        - contextPath: DBotScore.Type
+          description: The indicator type.
+          type: string
+        - contextPath: DBotScore.Vendor
+          description: The vendor used to calculate the score.
+          type: string
+        - contextPath: DBotScore.Score
+          description: The actual score.
+          type: number
+        - contextPath: DBotScore.Reliability
+          description: Reliability of the source providing the intelligence data.
+          type: string
+        - contextPath: DBotScore.Message
+          description: The reason for the score, e.g., "Score above 65" or "No Risk Observed".
+          type: string
+        - contextPath: IP.Address
+          description: IP address.
+          type: string
+        - contextPath: IP.ASN
+          description: Autonomous system number of the IP.
+          type: string
+        - contextPath: IP.ASOwner
+          description: Autonomous system owner of the IP.
+          type: string
+        - contextPath: IP.Geo.Country
+          description: Country associated with the IP.
+          type: string
+        - contextPath: IP.Malicious.Vendor
+          description: For malicious IP addresses, the vendor that made the decision.
+          type: string
+        - contextPath: IP.Malicious.Description
+          description: For malicious IP addresses, the reason that the vendor made the decision.
+          type: string
+        - contextPath: Domain.Name
+          description: Domain name.
+          type: string
+        - contextPath: Domain.Malicious.Vendor
+          description: For malicious domains, the vendor that made the decision.
+          type: string
+        - contextPath: Domain.Malicious.Description
+          description: For malicious domains, the reason that the vendor made the decision.
+          type: string
+        - contextPath: URL.Data
+          description: URL value.
+          type: string
+        - contextPath: URL.Malicious.Vendor
+          description: For malicious URLs, the vendor that made the decision.
+          type: string
+        - contextPath: URL.Malicious.Description
+          description: For malicious URLs, the reason that the vendor made the decision.
+          type: string
+        - contextPath: File.SHA256
+          description: SHA-256 hash of the file.
+          type: string
+        - contextPath: File.SHA512
+          description: SHA-512 hash of the file.
+          type: string
+        - contextPath: File.SHA1
+          description: SHA-1 hash of the file.
+          type: string
+        - contextPath: File.MD5
+          description: MD5 hash of the file.
+          type: string
+        - contextPath: File.Malicious.Vendor
+          description: For malicious files, the vendor that made the decision.
+          type: string
+        - contextPath: File.Malicious.Description
+          description: For malicious files, the reason that the vendor made the decision.
+          type: string
+        - contextPath: CVE.ID
+          description: Vulnerability identifier.
+          type: string
+        - contextPath: CVE.CVSS.Score
+          description: CVSS base score for the CVE.
+          type: number
+        - contextPath: CVE.CVSS.Version
+          description: CVSS version for the CVE.
+          type: string
+        - contextPath: CVE.CVSS.Vector
+          description: CVSS vector for the CVE.
+          type: string
+        - contextPath: CVE.Published
+          description: CVE published timestamp.
+          type: date
+        - contextPath: CVE.Modified
+          description: CVE last modified timestamp.
+          type: date
+        - contextPath: CVE.Description
+          description: CVE description.
+          type: string
+        - contextPath: RecordedFuture.IP.id
+          description: Recorded Future IP entity identifier.
+          type: string
+        - contextPath: RecordedFuture.IP.name
+          description: IP address.
+          type: string
+        - contextPath: RecordedFuture.IP.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.IP.riskScore
+          description: Recorded Future IP risk score.
+          type: number
+        - contextPath: RecordedFuture.IP.riskLevel
+          description: Recorded Future IP risk level.
+          type: number
+        - contextPath: RecordedFuture.IP.criticality
+          description: Recorded Future criticality level.
+          type: number
+        - contextPath: RecordedFuture.IP.criticalityLabel
+          description: Recorded Future criticality label.
+          type: string
+        - contextPath: RecordedFuture.IP.riskString
+          description: Triggered risk rules summary ratio (e.g. "2/89").
+          type: string
+        - contextPath: RecordedFuture.IP.riskSummary
+          description: Recorded Future risk summary.
+          type: string
+        - contextPath: RecordedFuture.IP.ruleCount
+          description: Number of triggered Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.IP.maxRules
+          description: Maximum number of Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.IP.rules
+          description: Triggered risk rules concatenated by comma.
+          type: string
+        - contextPath: RecordedFuture.IP.Evidence
+          description: Triggered risk rule evidence details.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.firstSeen
+          description: Timestamp when the IP was first seen.
+          type: date
+        - contextPath: RecordedFuture.IP.lastSeen
+          description: Timestamp when the IP was last seen.
+          type: date
+        - contextPath: RecordedFuture.IP.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.IP.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.IP.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.IP.location
+          description: Geographic and ASN metadata for the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.vpnCurrent
+          description: Current VPN associations for the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.vpnHistory
+          description: Historical VPN associations for the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.proxyCurrent
+          description: Current proxy associations for the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.proxyHistory
+          description: Historical proxy associations for the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.threatLists
+          description: Threat lists containing the IP.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.IP.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
+        - contextPath: RecordedFuture.Domain.id
+          description: Recorded Future domain entity identifier.
+          type: string
+        - contextPath: RecordedFuture.Domain.name
+          description: Domain name.
+          type: string
+        - contextPath: RecordedFuture.Domain.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.Domain.riskScore
+          description: Recorded Future domain risk score.
+          type: number
+        - contextPath: RecordedFuture.Domain.riskLevel
+          description: Recorded Future domain risk level.
+          type: number
+        - contextPath: RecordedFuture.Domain.criticality
+          description: Recorded Future criticality level.
+          type: number
+        - contextPath: RecordedFuture.Domain.criticalityLabel
+          description: Recorded Future criticality label.
+          type: string
+        - contextPath: RecordedFuture.Domain.riskString
+          description: Triggered risk rules summary ratio.
+          type: string
+        - contextPath: RecordedFuture.Domain.riskSummary
+          description: Recorded Future risk summary.
+          type: string
+        - contextPath: RecordedFuture.Domain.ruleCount
+          description: Number of triggered Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.Domain.maxRules
+          description: Maximum number of Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.Domain.rules
+          description: Triggered risk rules concatenated by comma.
+          type: string
+        - contextPath: RecordedFuture.Domain.Evidence
+          description: Triggered risk rule evidence details.
+          type: Unknown
+        - contextPath: RecordedFuture.Domain.firstSeen
+          description: Timestamp when the domain was first seen.
+          type: date
+        - contextPath: RecordedFuture.Domain.lastSeen
+          description: Timestamp when the domain was last seen.
+          type: date
+        - contextPath: RecordedFuture.Domain.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.Domain.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.Domain.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.Domain.threatLists
+          description: Threat lists containing the domain.
+          type: Unknown
+        - contextPath: RecordedFuture.Domain.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.Domain.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
+        - contextPath: RecordedFuture.URL.id
+          description: Recorded Future URL entity identifier.
+          type: string
+        - contextPath: RecordedFuture.URL.name
+          description: URL value.
+          type: string
+        - contextPath: RecordedFuture.URL.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.URL.riskScore
+          description: Recorded Future URL risk score.
+          type: number
+        - contextPath: RecordedFuture.URL.riskLevel
+          description: Recorded Future URL risk level.
+          type: number
+        - contextPath: RecordedFuture.URL.criticality
+          description: Recorded Future criticality level.
+          type: number
+        - contextPath: RecordedFuture.URL.criticalityLabel
+          description: Recorded Future criticality label.
+          type: string
+        - contextPath: RecordedFuture.URL.riskString
+          description: Triggered risk rules summary ratio.
+          type: string
+        - contextPath: RecordedFuture.URL.riskSummary
+          description: Recorded Future risk summary.
+          type: string
+        - contextPath: RecordedFuture.URL.ruleCount
+          description: Number of triggered Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.URL.maxRules
+          description: Maximum number of Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.URL.rules
+          description: Triggered risk rules concatenated by comma.
+          type: string
+        - contextPath: RecordedFuture.URL.Evidence
+          description: Triggered risk rule evidence details.
+          type: Unknown
+        - contextPath: RecordedFuture.URL.firstSeen
+          description: Timestamp when the URL was first seen.
+          type: date
+        - contextPath: RecordedFuture.URL.lastSeen
+          description: Timestamp when the URL was last seen.
+          type: date
+        - contextPath: RecordedFuture.URL.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.URL.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.URL.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.URL.threatLists
+          description: Threat lists containing the URL.
+          type: Unknown
+        - contextPath: RecordedFuture.URL.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.URL.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
+        - contextPath: RecordedFuture.File.id
+          description: Recorded Future file entity identifier.
+          type: string
+        - contextPath: RecordedFuture.File.name
+          description: File hash.
+          type: string
+        - contextPath: RecordedFuture.File.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.File.hashAlgorithm
+          description: Detected hash algorithm.
+          type: string
+        - contextPath: RecordedFuture.File.riskScore
+          description: Recorded Future file risk score.
+          type: number
+        - contextPath: RecordedFuture.File.riskLevel
+          description: Recorded Future file risk level.
+          type: number
+        - contextPath: RecordedFuture.File.criticality
+          description: Recorded Future criticality level.
+          type: number
+        - contextPath: RecordedFuture.File.criticalityLabel
+          description: Recorded Future criticality label.
+          type: string
+        - contextPath: RecordedFuture.File.riskString
+          description: Triggered risk rules summary ratio.
+          type: string
+        - contextPath: RecordedFuture.File.riskSummary
+          description: Recorded Future risk summary.
+          type: string
+        - contextPath: RecordedFuture.File.ruleCount
+          description: Number of triggered Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.File.maxRules
+          description: Maximum number of Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.File.rules
+          description: Triggered risk rules concatenated by comma.
+          type: string
+        - contextPath: RecordedFuture.File.Evidence
+          description: Triggered risk rule evidence details.
+          type: Unknown
+        - contextPath: RecordedFuture.File.firstSeen
+          description: Timestamp when the file hash was first seen.
+          type: date
+        - contextPath: RecordedFuture.File.lastSeen
+          description: Timestamp when the file hash was last seen.
+          type: date
+        - contextPath: RecordedFuture.File.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.File.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.File.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.File.threatLists
+          description: Threat lists containing the file hash.
+          type: Unknown
+        - contextPath: RecordedFuture.File.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.File.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.id
+          description: Recorded Future vulnerability entity identifier.
+          type: string
+        - contextPath: RecordedFuture.CVE.name
+          description: CVE identifier.
+          type: string
+        - contextPath: RecordedFuture.CVE.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.CVE.description
+          description: Recorded Future or NVD vulnerability description.
+          type: string
+        - contextPath: RecordedFuture.CVE.riskScore
+          description: Recorded Future vulnerability risk score.
+          type: number
+        - contextPath: RecordedFuture.CVE.riskLevel
+          description: Recorded Future vulnerability risk level.
+          type: number
+        - contextPath: RecordedFuture.CVE.criticality
+          description: Recorded Future criticality level.
+          type: number
+        - contextPath: RecordedFuture.CVE.criticalityLabel
+          description: Recorded Future criticality label.
+          type: string
+        - contextPath: RecordedFuture.CVE.riskString
+          description: Triggered risk rules summary ratio.
+          type: string
+        - contextPath: RecordedFuture.CVE.riskSummary
+          description: Recorded Future risk summary.
+          type: string
+        - contextPath: RecordedFuture.CVE.ruleCount
+          description: Number of triggered Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.CVE.maxRules
+          description: Maximum number of Recorded Future risk rules.
+          type: number
+        - contextPath: RecordedFuture.CVE.rules
+          description: Triggered risk rules concatenated by comma.
+          type: string
+        - contextPath: RecordedFuture.CVE.Evidence
+          description: Triggered risk rule evidence details.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.cvss
+          description: Selected CVSS base score.
+          type: number
+        - contextPath: RecordedFuture.CVE.cvssScore
+          description: Selected CVSS base score.
+          type: number
+        - contextPath: RecordedFuture.CVE.cvssVersion
+          description: Selected CVSS version.
+          type: string
+        - contextPath: RecordedFuture.CVE.cvssVector
+          description: Selected CVSS vector string.
+          type: string
+        - contextPath: RecordedFuture.CVE.published
+          description: CVE published timestamp.
+          type: date
+        - contextPath: RecordedFuture.CVE.modified
+          description: CVE last modified timestamp.
+          type: date
+        - contextPath: RecordedFuture.CVE.cvssv2
+          description: CVSS v2 metadata object.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.cvssv3
+          description: CVSS v3 metadata object.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.cvssv4
+          description: CVSS v4 metadata object.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.cpe
+          description: Affected CPE identifiers.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.relatedLinks
+          description: Related external reference URLs.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.firstSeen
+          description: Timestamp when the CVE was first seen.
+          type: date
+        - contextPath: RecordedFuture.CVE.lastSeen
+          description: Timestamp when the CVE was last seen.
+          type: date
+        - contextPath: RecordedFuture.CVE.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.CVE.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.CVE.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.CVE.threatLists
+          description: Threat lists containing the CVE.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.CVE.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
+        - contextPath: RecordedFuture.Malware.id
+          description: Recorded Future malware entity identifier.
+          type: string
+        - contextPath: RecordedFuture.Malware.name
+          description: Malware name.
+          type: string
+        - contextPath: RecordedFuture.Malware.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.Malware.description
+          description: Malware description.
+          type: string
+        - contextPath: RecordedFuture.Malware.categories
+          description: Malware categories.
+          type: Unknown
+        - contextPath: RecordedFuture.Malware.firstSeen
+          description: Timestamp when the malware was first seen.
+          type: date
+        - contextPath: RecordedFuture.Malware.lastSeen
+          description: Timestamp when the malware was last seen.
+          type: date
+        - contextPath: RecordedFuture.Malware.totalHits
+          description: Total reference hits in Recorded Future.
+          type: number
+        - contextPath: RecordedFuture.Malware.aiInsights
+          description: Recorded Future AI Insights summary.
+          type: string
+        - contextPath: RecordedFuture.Malware.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
+        - contextPath: RecordedFuture.Malware.analystNotes
+          description: Recorded Future analyst notes.
+          type: Unknown
+        - contextPath: RecordedFuture.Malware.links
+          description: Linked entities grouped by link type and category.
+          type: Unknown
 fromversion: 6.0.0
 beta: false
 tests:

@@ -27,10 +27,11 @@ This integration was integrated and tested with the Recorded Future BFI XSOAR ga
 
 ## Notes
 
-- All lookup commands call the BFI endpoint `POST /v3/lookup/reputation`.
+- Reputation lookup commands (`ip`, `domain`, `url`, `file`, `cve`) call `POST /v3/lookup/reputation`.
+- The detailed intelligence command (`rf-intelligence`) calls `POST /v3/lookup/intelligence`.
 - The BFI layer owns the risk translation, portal URL generation, CVE enrichment handling, and the constructor-ready indicator payload returned to XSOAR.
-- Each lookup command supports multi-value input because the backend enrichment request uses the Recorded Future SOAR enrichment API.
-- Output includes a Recorded Future portal link in `RecordedFuture.<Type>.portalUrl` with `utm_source=xsoar`.
+- Reputation lookup commands support multi-value input because the backend enrichment request uses the Recorded Future SOAR enrichment API.
+- Output includes a Recorded Future portal link with `utm_source=xsoar` (`RecordedFuture.<Type>.portalUrl` for reputation commands, `RecordedFuture.<Type>.intelCard` for `rf-intelligence`).
 - CVE lookup returns a normal `Common.CVE` object with DBotScore assignment handled consistently with the other indicator types, so severity is populated correctly.
 
 ## Commands
@@ -258,3 +259,25 @@ Gets a quick indicator of the risk associated with a CVE.
 | RecordedFuture.CVE.rules | string | All triggered rules concatenated by comma. |
 | RecordedFuture.CVE.ruleCount | number | Number of triggered Recorded Future CVE risk rules. |
 | RecordedFuture.CVE.portalUrl | string | Recorded Future intelligence card URL. |
+
+### rf-intelligence
+
+***
+Gets detailed threat intelligence for an IP, Domain, CVE, URL, File, or Malware entity from the Recorded Future Connect API.
+
+#### Base Command
+
+`rf-intelligence`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| entity_name | Entity value to look up (IP, domain, URL, hash, CVE, or malware name/ID). | Required |
+| entity_type | Entity type: `ip`, `domain`, `file`, `url`, `cve`, or `malware`. | Required |
+| fetch_analyst_notes | Whether to fetch analyst notes (`yes` or `no`). Default is `no`. | Optional |
+| fetch_links | Whether to fetch entity links (`yes` or `no`). Default is `no`. | Optional |
+
+#### Context Output
+
+Writes the aligned `RecordedFuture.<Type>` schema (`IP`, `Domain`, `URL`, `File`, `CVE`, or `Malware`) keyed on `name` (sharing all reputation risk fields plus `id`, `type`, `intelCard`, `firstSeen`, `lastSeen`, `criticality`, `criticalityLabel`, `riskString`, `riskSummary`, `totalHits`, `aiInsights`, `threatLists`, `analystNotes`, `links`, and type-specific metadata such as IP `location`/`vpnCurrent`/`vpnHistory`/`proxyCurrent`/`proxyHistory`, File `hashAlgorithm`, CVE `cvssv2`/`cvssv3`/`cvssv4`/`cpe`/`relatedLinks`, and Malware `categories`), along with standard XSOAR indicators and `DBotScore` (except for `malware`, which does not emit an indicator).

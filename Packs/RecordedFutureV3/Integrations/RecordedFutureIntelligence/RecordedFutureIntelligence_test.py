@@ -33,6 +33,7 @@ class StubLookupClient:
     captured_intelligence_payloads: list[dict[str, Any]] = field(
         default_factory=list
     )
+    captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -49,6 +50,14 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_intelligence_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def search_links(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_links_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -560,3 +569,68 @@ def test_rf_intelligence_handles_malware_action_without_indicator() -> None:
     assert command_results[0].indicator is None
     assert command_results[0].outputs_prefix == "RecordedFuture.Malware"
     assert command_results[0].outputs["name"] == "EmotetMost"
+
+
+def test_lookup_command_routes_rf_links_to_links_search_endpoint() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.Links",
+                    "outputs_key_field": "id",
+                    "readable_output": "### Links search result",
+                    "raw_response": {
+                        "outputs": [
+                            {
+                                "entity": {
+                                    "id": "ip:8.8.8.8",
+                                    "name": "8.8.8.8",
+                                    "type": "type:IpAddress",
+                                },
+                                "links": {
+                                    "InternetDomainName": [
+                                        {
+                                            "id": "idn:dns.google",
+                                            "name": "dns.google",
+                                            "source": "technical",
+                                        }
+                                    ]
+                                },
+                            }
+                        ]
+                    },
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-links",
+        command_args={"entity_id": "ip:8.8.8.8", "source_type": "technical"},
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_links_payloads) == 1
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert stub_lookup_client.captured_intelligence_payloads == []
+    assert len(command_results) == 1
+    assert command_results[0].indicator is None
+    assert command_results[0].outputs_prefix == "RecordedFuture.Links"
+    assert command_results[0].outputs_key_field == "id"
+    assert command_results[0].outputs[0]["entity"]["id"] == "ip:8.8.8.8"
+
+
+def test_rf_links_returns_no_results_entry_for_backend_404() -> None:
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=NotFoundLookupClient(),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-links",
+        command_args={"entity_name": "unknown", "entity_type": "Malware"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No results found."
+

@@ -13,8 +13,10 @@ from CommonServerUserPython import *  # noqa: F401,F403
 STATUS_TO_RETRY = [500, 501, 502, 503, 504]
 LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
 LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
+LINKS_SEARCH_PATH = "/v3/links/search"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
+LINKS_SEARCH_COMMAND = "rf-links"
 
 __version__ = "1.0.0"
 INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
@@ -136,6 +138,16 @@ class Client(BaseClient):
     ) -> dict[str, Any]:
         return self._lookup(
             url_suffix=LOOKUP_INTELLIGENCE_PATH,
+            lookup_payload=lookup_payload,
+        )
+
+    def search_links(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._lookup(
+            url_suffix=LINKS_SEARCH_PATH,
             lookup_payload=lookup_payload,
         )
 
@@ -402,6 +414,10 @@ def lookup_command(
             backend_response = client.lookup_intelligence(
                 lookup_payload=lookup_payload
             )
+        elif command == LINKS_SEARCH_COMMAND:
+            backend_response = client.search_links(
+                lookup_payload=lookup_payload
+            )
         else:
             backend_response = client.lookup_reputation(
                 lookup_payload=lookup_payload
@@ -471,6 +487,7 @@ def main() -> None:
         elif command in (
             *LOOKUP_REPUTATION_COMMANDS,
             LOOKUP_INTELLIGENCE_COMMAND,
+            LINKS_SEARCH_COMMAND,
         ):
             return_results(
                 lookup_command(

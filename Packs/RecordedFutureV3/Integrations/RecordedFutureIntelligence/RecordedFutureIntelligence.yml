@@ -1217,23 +1217,8 @@ script:
           description: Recorded Future entity type.
           type: string
         - contextPath: RecordedFuture.Links.links
-          description: Linked entities grouped under their entity type, with attributes flattened onto each link entry (for example, links.InternetDomainName.id).
+          description: Linked entities grouped by linked entity type, with attributes flattened onto each entry.
           type: Unknown
-        - contextPath: RecordedFuture.Links.links.InternetDomainName.id
-          description: Recorded Future link entity identifier.
-          type: string
-        - contextPath: RecordedFuture.Links.links.InternetDomainName.name
-          description: Recorded Future link entity name.
-          type: string
-        - contextPath: RecordedFuture.Links.links.InternetDomainName.type
-          description: Recorded Future link entity type.
-          type: string
-        - contextPath: RecordedFuture.Links.links.InternetDomainName.source
-          description: Source of the link (technical or insikt).
-          type: string
-        - contextPath: RecordedFuture.Links.links.InternetDomainName.section
-          description: Section of the link.
-          type: string
 fromversion: 6.0.0
 beta: false
 tests:

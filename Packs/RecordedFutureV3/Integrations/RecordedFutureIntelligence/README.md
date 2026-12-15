@@ -310,12 +310,12 @@ Searches Recorded Future links for an entity by entity ID or by entity name and 
 | RecordedFuture.Links.entity.name | string | Recorded Future entity name. |
 | RecordedFuture.Links.entity.type | string | Recorded Future entity type. |
 | RecordedFuture.Links.links | Unknown | Linked entities grouped by entity type, with attributes flattened onto each link entry. |
-| RecordedFuture.Links.links.InternetDomainName.id | string | Recorded Future link entity identifier. |
-| RecordedFuture.Links.links.InternetDomainName.name | string | Recorded Future link entity name. |
-| RecordedFuture.Links.links.InternetDomainName.type | string | Recorded Future link entity type. |
-| RecordedFuture.Links.links.InternetDomainName.source | string | Source of the link (`technical` or `insikt`). |
-| RecordedFuture.Links.links.InternetDomainName.section | string | Section of the link. |
+| RecordedFuture.Links.links.InternetDomainName.id | string | Example path for the Recorded Future ID of a linked domain. |
+| RecordedFuture.Links.links.InternetDomainName.name | string | Example path for the name of a linked domain. |
+| RecordedFuture.Links.links.Malware.id | string | Example path for the Recorded Future ID of a linked malware entity. |
+| RecordedFuture.Links.links.Malware.name | string | Example path for the name of a linked malware entity. |
 
-Links are grouped under `RecordedFuture.Links.links.<EntityType>` (for example,
-`RecordedFuture.Links.links.InternetDomainName`). Additional link attributes are
-flattened onto each link entry under that entity-type group.
+Each group under `RecordedFuture.Links.links.<EntityType>` contains a list of
+links. The group names depend on the results; the paths above are examples, not
+an exhaustive list. Link entries can also include `type`, `source`, `section`,
+and additional attributes directly on the entry.

@@ -310,9 +310,12 @@ Searches Recorded Future links for an entity by entity ID or by entity name and 
 | RecordedFuture.Links.entity.name | string | Recorded Future entity name. |
 | RecordedFuture.Links.entity.type | string | Recorded Future entity type. |
 | RecordedFuture.Links.links | Unknown | Linked entities grouped by entity type, with attributes flattened onto each link entry. |
-| RecordedFuture.Links.links.id | string | Recorded Future link entity identifier. |
-| RecordedFuture.Links.links.name | string | Recorded Future link entity name. |
-| RecordedFuture.Links.links.type | string | Recorded Future link entity type. |
-| RecordedFuture.Links.links.source | string | Source of the link (`technical` or `insikt`). |
-| RecordedFuture.Links.links.section | string | Section of the link. |
-| RecordedFuture.Links.links.attributes | Unknown | Additional attributes for the link. |
+| RecordedFuture.Links.links.InternetDomainName.id | string | Recorded Future link entity identifier. |
+| RecordedFuture.Links.links.InternetDomainName.name | string | Recorded Future link entity name. |
+| RecordedFuture.Links.links.InternetDomainName.type | string | Recorded Future link entity type. |
+| RecordedFuture.Links.links.InternetDomainName.source | string | Source of the link (`technical` or `insikt`). |
+| RecordedFuture.Links.links.InternetDomainName.section | string | Section of the link. |
+
+Links are grouped under `RecordedFuture.Links.links.<EntityType>` (for example,
+`RecordedFuture.Links.links.InternetDomainName`). Additional link attributes are
+flattened onto each link entry under that entity-type group.

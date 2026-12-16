@@ -281,3 +281,41 @@ Gets detailed threat intelligence for an IP, Domain, CVE, URL, File, or Malware 
 #### Context Output
 
 Writes the aligned `RecordedFuture.<Type>` schema (`IP`, `Domain`, `URL`, `File`, `CVE`, or `Malware`) keyed on `name` (sharing all reputation risk fields plus `id`, `type`, `intelCard`, `firstSeen`, `lastSeen`, `criticality`, `criticalityLabel`, `riskString`, `riskSummary`, `totalHits`, `aiInsights`, `threatLists`, `analystNotes`, `links`, and type-specific metadata such as IP `location`/`vpnCurrent`/`vpnHistory`/`proxyCurrent`/`proxyHistory`, File `hashAlgorithm`, CVE `cvssv2`/`cvssv3`/`cvssv4`/`cpe`/`relatedLinks`, and Malware `categories`), along with standard XSOAR indicators and `DBotScore` (except for `malware`, which does not emit an indicator).
+
+### rf-links
+
+***
+Searches Recorded Future links for an entity by entity ID or by entity name and type.
+
+#### Base Command
+
+`rf-links`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| entity_id | Recorded Future entity ID to search links for (e.g., `ip:8.8.8.8`). Mutually exclusive with `entity_name` and `entity_type`. | Optional |
+| entity_name | Name of the entity to search links for. Must be provided together with `entity_type` when `entity_id` is omitted. | Optional |
+| entity_type | Entity type for Entity Match resolution (`IpAddress`, `URL`, `InternetDomainName`, `Hash`, `CyberVulnerability`, `CyberThreatActorCategory`, `AttackVector`, `Company`, `FileContent`, `Malware`, `MalwareCategory`, `MalwareSignature`, `MitreAttackIdentifier`, `Organization`, `Person`, or `Username`). | Optional |
+| source_type | Link source filter: `technical` or `insikt`. | Optional |
+| timeframe | Time range filter for technical links (e.g., `-1d` or `30d`). | Optional |
+| technical_type | Technical source type filter (e.g., `type:MalwareAnalysis`, `type:InfrastructureAnalysis`, `type:NetworkTrafficAnalysis`, or `type:TTPAnalysis`). | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.Links.entity.id | string | Recorded Future entity identifier. |
+| RecordedFuture.Links.entity.name | string | Recorded Future entity name. |
+| RecordedFuture.Links.entity.type | string | Recorded Future entity type. |
+| RecordedFuture.Links.links | Unknown | Linked entities grouped by entity type, with attributes flattened onto each link entry. |
+| RecordedFuture.Links.links.InternetDomainName.id | string | Example path for the Recorded Future ID of a linked domain. |
+| RecordedFuture.Links.links.InternetDomainName.name | string | Example path for the name of a linked domain. |
+| RecordedFuture.Links.links.Malware.id | string | Example path for the Recorded Future ID of a linked malware entity. |
+| RecordedFuture.Links.links.Malware.name | string | Example path for the name of a linked malware entity. |
+
+Each group under `RecordedFuture.Links.links.<EntityType>` contains a list of
+links. The group names depend on the results; the paths above are examples, not
+an exhaustive list. Link entries can also include `type`, `source`, `section`,
+and additional attributes directly on the entry.

@@ -1219,6 +1219,96 @@ script:
         - contextPath: RecordedFuture.Links.links
           description: Linked entities grouped by linked entity type, with attributes flattened onto each entry.
           type: Unknown
+    - name: rf-detection-rules
+      description: Search Recorded Future detection rules (YARA, Sigma, Snort) for an entity by entity ID or by entity name and type.
+      arguments:
+        - name: entity_id
+          required: false
+          description: Recorded Future entity ID to search detection rules for (e.g. "JLHNoH"). Mutually exclusive with entity_name and entity_type.
+        - name: entity_name
+          required: false
+          description: Name of the entity to search detection rules for. Must be provided together with entity_type when entity_id is omitted.
+        - name: entity_type
+          required: false
+          description: Type of the entity to search detection rules for. Must be provided together with entity_name when entity_id is omitted.
+          auto: PREDEFINED
+          predefined:
+            - IpAddress
+            - URL
+            - InternetDomainName
+            - Hash
+            - CyberVulnerability
+            - CyberThreatActorCategory
+            - AttackVector
+            - Company
+            - FileContent
+            - Malware
+            - MalwareCategory
+            - MalwareSignature
+            - MitreAttackIdentifier
+            - Organization
+            - Person
+            - Username
+        - name: rule_types
+          required: false
+          isArray: true
+          description: Rule types to filter by (yara, sigma, snort).
+          auto: PREDEFINED
+          predefined:
+            - yara
+            - sigma
+            - snort
+        - name: title
+          required: false
+          description: Rule title filter.
+        - name: download_rule
+          required: false
+          auto: PREDEFINED
+          predefined:
+            - "true"
+            - "false"
+          defaultValue: "false"
+          description: When true, include `rules[].content` in the context output and display the rule content in markdown.
+      outputs:
+        - contextPath: RecordedFuture.DetectionRules.id
+          description: Recorded Future detection rule ID.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.type
+          description: Recorded Future detection rule type.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.title
+          description: Recorded Future detection rule title.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.description
+          description: Recorded Future detection rule description.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.created
+          description: Recorded Future detection rule creation timestamp.
+          type: date
+        - contextPath: RecordedFuture.DetectionRules.updated
+          description: Recorded Future detection rule last update timestamp.
+          type: date
+        - contextPath: RecordedFuture.DetectionRules.rules
+          description: Recorded Future detection rule entries.
+          type: Unknown
+        - contextPath: RecordedFuture.DetectionRules.rules.entities
+          description: Entities associated with the detection rule entry.
+          type: Unknown
+        - contextPath: RecordedFuture.DetectionRules.rules.entities.id
+          description: Recorded Future entity ID associated with the detection rule.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.rules.entities.type
+          description: Recorded Future entity type associated with the detection rule.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.rules.entities.name
+          description: Recorded Future entity name associated with the detection rule.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.rules.content
+          description: Detection rule content.
+          type: string
+        - contextPath: RecordedFuture.DetectionRules.rules.file_name
+          description: Detection rule file name.
+          type: string
 fromversion: 6.0.0
 beta: false
 tests:

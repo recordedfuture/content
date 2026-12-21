@@ -319,3 +319,41 @@ Each group under `RecordedFuture.Links.links.<EntityType>` contains a list of
 links. The group names depend on the results; the paths above are examples, not
 an exhaustive list. Link entries can also include `type`, `source`, `section`,
 and additional attributes directly on the entry.
+
+### rf-detection-rules
+
+***
+Searches Recorded Future detection rules (YARA, Sigma, Snort) for an entity by entity ID or by entity name and type.
+
+#### Base Command
+
+`rf-detection-rules`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| entity_id | Recorded Future entity ID to search detection rules for (e.g., `JLHNoH`). Mutually exclusive with `entity_name` and `entity_type`. | Optional |
+| entity_name | Name of the entity to search detection rules for. Must be provided together with `entity_type` when `entity_id` is omitted. | Optional |
+| entity_type | Entity type for Entity Match resolution (`IpAddress`, `URL`, `InternetDomainName`, `Hash`, `CyberVulnerability`, `CyberThreatActorCategory`, `AttackVector`, `Company`, `FileContent`, `Malware`, `MalwareCategory`, `MalwareSignature`, `MitreAttackIdentifier`, `Organization`, `Person`, or `Username`). | Optional |
+| rule_types | Comma-separated rule types to filter by (`yara`, `sigma`, `snort`). | Optional |
+| title | Rule title filter. | Optional |
+| download_rule | When `true`, include `rules[].content` in context output and display the rule content in markdown. Defaults to `false`. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.DetectionRules.id | string | Recorded Future detection rule ID. |
+| RecordedFuture.DetectionRules.type | string | Recorded Future detection rule type. |
+| RecordedFuture.DetectionRules.title | string | Recorded Future detection rule title. |
+| RecordedFuture.DetectionRules.description | string | Recorded Future detection rule description. |
+| RecordedFuture.DetectionRules.created | date | Recorded Future detection rule creation timestamp. |
+| RecordedFuture.DetectionRules.updated | date | Recorded Future detection rule last update timestamp. |
+| RecordedFuture.DetectionRules.rules | Unknown | Recorded Future detection rule entries. |
+| RecordedFuture.DetectionRules.rules.entities | Unknown | Entities associated with the detection rule entry. |
+| RecordedFuture.DetectionRules.rules.entities.id | string | Recorded Future entity ID associated with the detection rule. |
+| RecordedFuture.DetectionRules.rules.entities.type | string | Recorded Future entity type associated with the detection rule. |
+| RecordedFuture.DetectionRules.rules.entities.name | string | Recorded Future entity name associated with the detection rule. |
+| RecordedFuture.DetectionRules.rules.content | string | Detection rule content. |
+| RecordedFuture.DetectionRules.rules.file_name | string | Detection rule file name. |

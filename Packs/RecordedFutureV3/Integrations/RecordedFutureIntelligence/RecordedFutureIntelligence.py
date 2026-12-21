@@ -14,17 +14,22 @@ STATUS_TO_RETRY = [500, 501, 502, 503, 504]
 LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
 LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
 LINKS_SEARCH_PATH = "/v3/links/search"
+DETECTION_RULES_SEARCH_PATH = "/v3/detection_rules/search"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 LINKS_SEARCH_COMMAND = "rf-links"
+DETECTION_RULES_SEARCH_COMMAND = "rf-detection-rules"
+SEARCH_PATHS = (LINKS_SEARCH_PATH, DETECTION_RULES_SEARCH_PATH)
+SEARCH_COMMANDS = (LINKS_SEARCH_COMMAND, DETECTION_RULES_SEARCH_COMMAND)
 
 __version__ = "1.0.0"
 INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
-INVALID_LINKS_ARGUMENTS_MESSAGE = (
-    "Invalid rf-links arguments. Please check the command arguments."
-)
+INVALID_LINKS_ARGUMENTS_MESSAGE = "Invalid rf-links arguments. Please check the command arguments."
 FAILED_LINKS_SEARCH_MESSAGE = "Failed to search links."
 NO_LINKS_FOUND_MESSAGE = "No records found"
+INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE = "Invalid rf-detection-rules arguments. Please check the command arguments."
+FAILED_DETECTION_RULES_SEARCH_MESSAGE = "Failed to search detection rules."
+NO_DETECTION_RULES_FOUND_MESSAGE = "No records found"
 NO_LOOKUP_RESULTS_MESSAGE = "No results found."
 
 
@@ -45,11 +50,7 @@ def _extract_api_token(
     demisto_params: dict[str, Any],
 ) -> str | None:
     token_credential = demisto_params.get("token_credential")
-    token = (
-        token_credential.get("password")
-        if isinstance(token_credential, dict)
-        else demisto_params.get("token")
-    )
+    token = token_credential.get("password") if isinstance(token_credential, dict) else demisto_params.get("token")
     if not isinstance(token, str):
         return None
 
@@ -65,10 +66,7 @@ def _build_user_agent_header() -> str:
         if isinstance(version, str) and version.strip():
             xsoar_version = version.strip()
 
-    return (
-        f"RecordedFutureIntelligence/{__version__} "
-        f"(Cortex_XSOAR_{xsoar_version}; {platform.platform()})"
-    )
+    return f"RecordedFutureIntelligence/{__version__} (Cortex_XSOAR_{xsoar_version}; {platform.platform()})"
 
 
 def _is_collective_insight_enabled(
@@ -118,24 +116,18 @@ class Client(BaseClient):
             )
         except DemistoException as err:
             if _is_lookup_not_found_error(error=err):
-                message = (
-                    _get_api_error_message(error=err)
-                    if url_suffix == LINKS_SEARCH_PATH
-                    else NO_LOOKUP_RESULTS_MESSAGE
-                )
-                if (
-                    url_suffix == LINKS_SEARCH_PATH
-                    and message == "No results found."
-                ):
+                is_search_path = url_suffix in SEARCH_PATHS
+                message = _get_api_error_message(error=err) if is_search_path else NO_LOOKUP_RESULTS_MESSAGE
+                if is_search_path and message == "No results found.":
                     message = NO_LINKS_FOUND_MESSAGE
                 default_message = (
-                    NO_LINKS_FOUND_MESSAGE
+                    NO_DETECTION_RULES_FOUND_MESSAGE
+                    if url_suffix == DETECTION_RULES_SEARCH_PATH
+                    else NO_LINKS_FOUND_MESSAGE
                     if url_suffix == LINKS_SEARCH_PATH
                     else NO_LOOKUP_RESULTS_MESSAGE
                 )
-                raise LookupNoResultsError(
-                    message or default_message
-                ) from err
+                raise LookupNoResultsError(message or default_message) from err
             raise
 
         if not isinstance(backend_response, dict):
@@ -169,18 +161,45 @@ class Client(BaseClient):
         *,
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LINKS_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LINKS_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LINKS_SEARCH_MESSAGE,
+        )
+
+    def search_detection_rules(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=DETECTION_RULES_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_DETECTION_RULES_SEARCH_MESSAGE,
+        )
+
+    def _search(
+        self,
+        *,
+        url_suffix: str,
+        lookup_payload: dict[str, Any],
+        invalid_arguments_message: str,
+        failed_message: str,
+    ) -> dict[str, Any]:
         try:
             return self._lookup(
-                url_suffix=LINKS_SEARCH_PATH,
+                url_suffix=url_suffix,
                 lookup_payload=lookup_payload,
             )
         except LookupNoResultsError:
             raise
         except DemistoException as err:
             if _get_api_error_status_code(error=err) == 422:
-                raise DemistoException(INVALID_LINKS_ARGUMENTS_MESSAGE) from err
+                raise DemistoException(invalid_arguments_message) from err
             message = _get_api_error_message(error=err)
-            raise DemistoException(message or FAILED_LINKS_SEARCH_MESSAGE) from err
+            raise DemistoException(message or failed_message) from err
 
 
 def _is_lookup_not_found_error(*, error: DemistoException) -> bool:
@@ -221,9 +240,7 @@ def _clean_calling_context(
     calling_context: dict[str, Any],
 ) -> dict[str, Any]:
     cleaned_calling_context = {
-        key: calling_context[key]
-        for key in ("args", "command", "params", "context")
-        if key in calling_context
+        key: calling_context[key] for key in ("args", "command", "params", "context") if key in calling_context
     }
 
     context = cleaned_calling_context.get("context")
@@ -231,20 +248,12 @@ def _clean_calling_context(
         cleaned_calling_context.pop("context", None)
         return cleaned_calling_context
 
-    cleaned_context = {
-        key: context[key]
-        for key in ("Incidents", "IntegrationInstance", "ParentEntry")
-        if key in context
-    }
+    cleaned_context = {key: context[key] for key in ("Incidents", "IntegrationInstance", "ParentEntry") if key in context}
 
     incidents = cleaned_context.get("Incidents")
     if isinstance(incidents, list):
         cleaned_context["Incidents"] = [
-            {
-                key: incident[key]
-                for key in ("id", "name", "type")
-                if key in incident
-            }
+            {key: incident[key] for key in ("id", "name", "type") if key in incident}
             for incident in incidents
             if isinstance(incident, dict)
         ]
@@ -252,9 +261,7 @@ def _clean_calling_context(
     parent_entry = cleaned_context.get("ParentEntry")
     if isinstance(parent_entry, dict):
         cleaned_context["ParentEntry"] = {
-            key: parent_entry[key]
-            for key in ("entryTask", "scheduled", "recurrent")
-            if key in parent_entry
+            key: parent_entry[key] for key in ("entryTask", "scheduled", "recurrent") if key in parent_entry
         }
 
     cleaned_calling_context["context"] = cleaned_context
@@ -276,9 +283,7 @@ def _add_calling_context_to_lookup_payload(
     ):
         return
 
-    cleaned_calling_context = _clean_calling_context(
-        calling_context=calling_context
-    )
+    cleaned_calling_context = _clean_calling_context(calling_context=calling_context)
     if cleaned_calling_context:
         lookup_payload["callingContext"] = cleaned_calling_context
 
@@ -313,9 +318,7 @@ def _drop_none_values(
     *,
     raw_kwargs: dict[str, Any],
 ) -> dict[str, Any]:
-    return {
-        key: value for key, value in raw_kwargs.items() if value is not None
-    }
+    return {key: value for key, value in raw_kwargs.items() if value is not None}
 
 
 _INDICATOR_TYPE_TO_COMMON_CLASS: dict[str, type] = {
@@ -355,11 +358,7 @@ def _accepted_kwargs(
     """
     accepted = inspect.signature(target_class.__init__).parameters
     return _drop_none_values(
-        raw_kwargs={
-            key: value
-            for key, value in payload.items()
-            if key in accepted and key != "self" and key not in exclude
-        }
+        raw_kwargs={key: value for key, value in payload.items() if key in accepted and key != "self" and key not in exclude}
     )
 
 
@@ -389,10 +388,7 @@ def _create_indicator(
             ),
         )
     except (KeyError, TypeError, ValueError) as err:
-        raise DemistoException(
-            f"{INVALID_LOOKUP_RESPONSE_MESSAGE} Invalid {indicator_type} indicator: "
-            f"{err}"
-        ) from err
+        raise DemistoException(f"{INVALID_LOOKUP_RESPONSE_MESSAGE} Invalid {indicator_type} indicator: {err}") from err
 
 
 def _build_command_results(
@@ -409,7 +405,9 @@ def _build_command_results(
     # Outputs are sent once, inside raw_response, to avoid duplicating them
     # (same convention as the Recorded Future Alerts integration).
     if isinstance(raw_response, dict) and "outputs" in raw_response:
-        kwargs.setdefault("outputs", raw_response["outputs"])
+        outputs = raw_response["outputs"]
+        if outputs or "outputs_prefix" in kwargs:
+            kwargs.setdefault("outputs", outputs)
     if indicator is not None:
         kwargs["indicator"] = indicator
     return CommandResults(**kwargs)
@@ -438,11 +436,7 @@ def _process_lookup_response(
         command_results_list.append(
             _build_command_results(
                 result_action=result_action,
-                indicator=(
-                    _create_indicator(raw_indicator=raw_indicator)
-                    if raw_indicator
-                    else None
-                ),
+                indicator=(_create_indicator(raw_indicator=raw_indicator) if raw_indicator else None),
             )
         )
     return command_results_list
@@ -469,23 +463,15 @@ def lookup_command(
     )
     try:
         if command == LOOKUP_INTELLIGENCE_COMMAND:
-            backend_response = client.lookup_intelligence(
-                lookup_payload=lookup_payload
-            )
+            backend_response = client.lookup_intelligence(lookup_payload=lookup_payload)
         elif command == LINKS_SEARCH_COMMAND:
-            backend_response = client.search_links(
-                lookup_payload=lookup_payload
-            )
+            backend_response = client.search_links(lookup_payload=lookup_payload)
+        elif command == DETECTION_RULES_SEARCH_COMMAND:
+            backend_response = client.search_detection_rules(lookup_payload=lookup_payload)
         else:
-            backend_response = client.lookup_reputation(
-                lookup_payload=lookup_payload
-            )
+            backend_response = client.lookup_reputation(lookup_payload=lookup_payload)
     except LookupNoResultsError as err:
-        message = (
-            str(err)
-            if command == LINKS_SEARCH_COMMAND
-            else NO_LOOKUP_RESULTS_MESSAGE
-        )
+        message = str(err) if command in SEARCH_COMMANDS else NO_LOOKUP_RESULTS_MESSAGE
         return [_build_no_results_command_result(message=message)]
 
     return _process_lookup_response(lookup_response=backend_response)
@@ -513,11 +499,7 @@ def get_client(
     demisto_params: dict[str, Any],
 ) -> Client:
     base_url_value = demisto_params.get("server_url", "")
-    base_url = (
-        base_url_value.strip().rstrip("/")
-        if isinstance(base_url_value, str)
-        else ""
-    )
+    base_url = base_url_value.strip().rstrip("/") if isinstance(base_url_value, str) else ""
     if not base_url:
         return_error("Please provide a valid API URL")
 
@@ -550,7 +532,7 @@ def main() -> None:
         elif command in (
             *LOOKUP_REPUTATION_COMMANDS,
             LOOKUP_INTELLIGENCE_COMMAND,
-            LINKS_SEARCH_COMMAND,
+            *SEARCH_COMMANDS,
         ):
             return_results(
                 lookup_command(
@@ -562,13 +544,9 @@ def main() -> None:
                 )
             )
         else:
-            raise NotImplementedError(
-                f"Command '{command}' is not implemented."
-            )
+            raise NotImplementedError(f"Command '{command}' is not implemented.")
     except Exception as err:
-        return_error(
-            f"Failed to execute {demisto.command()} command. Error: {err}"
-        )
+        return_error(f"Failed to execute {demisto.command()} command. Error: {err}")
 
 
 if __name__ in ("__main__", "__builtin__", "builtins"):

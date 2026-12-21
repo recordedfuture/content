@@ -29,6 +29,7 @@ This integration was integrated and tested with the Recorded Future BFI XSOAR ga
 
 - Reputation lookup commands (`ip`, `domain`, `url`, `file`, `cve`) call `POST /v3/lookup/reputation`.
 - The detailed intelligence command (`rf-intelligence`) calls `POST /v3/lookup/intelligence`.
+- The malware search command (`rf-malware-search`) calls `POST /v3/malware/search`.
 - The BFI layer owns the risk translation, portal URL generation, CVE enrichment handling, and the constructor-ready indicator payload returned to XSOAR.
 - Reputation lookup commands support multi-value input because the backend enrichment request uses the Recorded Future SOAR enrichment API.
 - Output includes a Recorded Future portal link with `utm_source=xsoar` (`RecordedFuture.<Type>.portalUrl` for reputation commands, `RecordedFuture.<Type>.intelCard` for `rf-intelligence`).
@@ -319,3 +320,28 @@ Each group under `RecordedFuture.Links.links.<EntityType>` contains a list of
 links. The group names depend on the results; the paths above are examples, not
 an exhaustive list. Link entries can also include `type`, `source`, `section`,
 and additional attributes directly on the entry.
+
+### rf-malware-search
+
+***
+Searches for malware in Recorded Future by name or ID.
+
+#### Base Command
+
+`rf-malware-search`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| freetext | Part of malware name or ID to search for. | Optional |
+| limit | How many records to retrieve (1-1000). Default is 10. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.Malware.id | string | Recorded Future malware ID. |
+| RecordedFuture.Malware.name | string | Recorded Future malware name. |
+| RecordedFuture.Malware.type | string | Recorded Future entity type (always "Malware"). |
+| RecordedFuture.Malware.intelCard | string | Recorded Future intelligence card URL. |

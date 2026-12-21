@@ -3,3 +3,4 @@
 !url url="https://example.com/path"
 !file file="44d88612fea8a8f36de82e1278abb02f"
 !cve cve="CVE-2025-0001"
+!rf-malware-search freetext="emotet" limit="5"

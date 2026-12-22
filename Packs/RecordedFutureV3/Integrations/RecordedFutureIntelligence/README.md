@@ -385,3 +385,115 @@ Posts a detection to Recorded Future Collective Insights.
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
 | RecordedFuture.CollectiveInsight.status | string | Request status. |
+
+### rf-lists-search
+
+***
+Searches for lists in Recorded Future.
+
+#### Base Command
+
+`rf-lists-search`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| list_names | Comma-separated list of exact list names to filter by. | Optional |
+| contains | Partial list name filter. | Optional |
+| limit | Maximum number of lists to return. Defaults to `100`. | Optional |
+| include | Set to `all` to include all lists accessible by your organization. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.List.id | string | List ID. |
+| RecordedFuture.List.name | string | List name. |
+| RecordedFuture.List.type | string | List type. |
+| RecordedFuture.List.created | date | List creation timestamp. |
+| RecordedFuture.List.updated | date | List last update timestamp. |
+| RecordedFuture.List.owner_id | string | List owner ID. |
+| RecordedFuture.List.owner_name | string | List owner name. |
+
+### rf-lists-entities
+
+***
+Fetches entities belonging to one or more Recorded Future lists.
+
+#### Base Command
+
+`rf-lists-entities`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| list_id | Recorded Future list ID (or comma-separated list of list IDs). | Required |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.List.id | string | List ID. |
+| RecordedFuture.List.name | string | List name. |
+| RecordedFuture.List.type | string | List type. |
+| RecordedFuture.List.Entities.id | string | Entity ID. |
+| RecordedFuture.List.Entities.name | string | Entity name. |
+| RecordedFuture.List.Entities.type | string | Entity type. |
+
+### rf-lists-add-entities
+
+***
+Adds entities to a Recorded Future list.
+
+#### Base Command
+
+`rf-lists-add-entities`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| list_id | Recorded Future list ID. | Required |
+| entity_ids | Comma-separated list of Recorded Future entity IDs to add. Mutually exclusive with `entity_names`. | Optional |
+| entity_names | Comma-separated list of entity names to resolve and add. Mutually exclusive with `entity_ids`. | Optional |
+| entity_type | Optional entity type filter when resolving `entity_names`. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.List.Entities.id | string | Entity ID. |
+| RecordedFuture.List.Entities.name | string | Entity name. |
+| RecordedFuture.List.Entities.type | string | Entity type. |
+| RecordedFuture.List.Entities.input_value | string | Input value provided in the request. |
+| RecordedFuture.List.Entities.action_result | string | Result of adding the entity (e.g., `added`, `unchanged`, `error`). |
+
+### rf-lists-remove-entities
+
+***
+Removes entities from a Recorded Future list.
+
+#### Base Command
+
+`rf-lists-remove-entities`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| list_id | Recorded Future list ID. | Required |
+| entity_ids | Comma-separated list of Recorded Future entity IDs to remove. Mutually exclusive with `entity_names`. | Optional |
+| entity_names | Comma-separated list of entity names to resolve and remove. Mutually exclusive with `entity_ids`. | Optional |
+| entity_type | Optional entity type filter when resolving `entity_names`. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.List.Entities.id | string | Entity ID. |
+| RecordedFuture.List.Entities.name | string | Entity name. |
+| RecordedFuture.List.Entities.type | string | Entity type. |
+| RecordedFuture.List.Entities.input_value | string | Input value provided in the request. |
+| RecordedFuture.List.Entities.action_result | string | Result of removing the entity (e.g., `removed`, `unchanged`, `error`). |

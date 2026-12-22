@@ -16,11 +16,25 @@ LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
 LINKS_SEARCH_PATH = "/v3/links/search"
 DETECTION_RULES_SEARCH_PATH = "/v3/detection_rules/search"
 COLLECTIVE_INSIGHTS_PATH = "/v3/collective-insights/detections"
+LISTS_SEARCH_PATH = "/v3/lists/search"
+LISTS_ENTITIES_PATH = "/v3/lists/entities"
+LISTS_ADD_PATH = "/v3/lists/add"
+LISTS_REMOVE_PATH = "/v3/lists/remove"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 LINKS_SEARCH_COMMAND = "rf-links"
 DETECTION_RULES_SEARCH_COMMAND = "rf-detection-rules"
 COLLECTIVE_INSIGHTS_COMMAND = "rf-collective-insight"
+LISTS_SEARCH_COMMAND = "rf-lists-search"
+LISTS_ENTITIES_COMMAND = "rf-lists-entities"
+LISTS_ADD_ENTITIES_COMMAND = "rf-lists-add-entities"
+LISTS_REMOVE_ENTITIES_COMMAND = "rf-lists-remove-entities"
+LISTS_COMMANDS = (
+    LISTS_SEARCH_COMMAND,
+    LISTS_ENTITIES_COMMAND,
+    LISTS_ADD_ENTITIES_COMMAND,
+    LISTS_REMOVE_ENTITIES_COMMAND,
+)
 SEARCH_PATHS = (LINKS_SEARCH_PATH, DETECTION_RULES_SEARCH_PATH)
 SEARCH_COMMANDS = (LINKS_SEARCH_COMMAND, DETECTION_RULES_SEARCH_COMMAND)
 
@@ -34,6 +48,18 @@ FAILED_DETECTION_RULES_SEARCH_MESSAGE = "Failed to search detection rules."
 NO_DETECTION_RULES_FOUND_MESSAGE = "No records found"
 INVALID_COLLECTIVE_INSIGHTS_ARGUMENTS_MESSAGE = "Invalid rf-collective-insight arguments. Please check the command arguments."
 FAILED_COLLECTIVE_INSIGHTS_MESSAGE = "Failed to post detection to Collective Insights."
+INVALID_LISTS_SEARCH_ARGUMENTS_MESSAGE = "Invalid rf-lists-search arguments. Please check the command arguments."
+FAILED_LISTS_SEARCH_MESSAGE = "Failed to search lists."
+INVALID_LISTS_ENTITIES_ARGUMENTS_MESSAGE = "Invalid rf-lists-entities arguments. Please check the command arguments."
+FAILED_LISTS_ENTITIES_MESSAGE = "Failed to fetch list entities."
+INVALID_LISTS_ADD_ENTITIES_ARGUMENTS_MESSAGE = (
+    "Invalid rf-lists-add-entities arguments. Please check the command arguments."
+)
+FAILED_LISTS_ADD_ENTITIES_MESSAGE = "Failed to add entities to list."
+INVALID_LISTS_REMOVE_ENTITIES_ARGUMENTS_MESSAGE = (
+    "Invalid rf-lists-remove-entities arguments. Please check the command arguments."
+)
+FAILED_LISTS_REMOVE_ENTITIES_MESSAGE = "Failed to remove entities from list."
 NO_LOOKUP_RESULTS_MESSAGE = "No results found."
 
 
@@ -195,6 +221,58 @@ class Client(BaseClient):
             lookup_payload=lookup_payload,
             invalid_arguments_message=INVALID_COLLECTIVE_INSIGHTS_ARGUMENTS_MESSAGE,
             failed_message=FAILED_COLLECTIVE_INSIGHTS_MESSAGE,
+            allow_not_found=False,
+        )
+
+    def search_lists(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LISTS_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LISTS_SEARCH_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LISTS_SEARCH_MESSAGE,
+            allow_not_found=False,
+        )
+
+    def lookup_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LISTS_ENTITIES_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LISTS_ENTITIES_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LISTS_ENTITIES_MESSAGE,
+            allow_not_found=False,
+        )
+
+    def add_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LISTS_ADD_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LISTS_ADD_ENTITIES_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LISTS_ADD_ENTITIES_MESSAGE,
+            allow_not_found=False,
+        )
+
+    def remove_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LISTS_REMOVE_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LISTS_REMOVE_ENTITIES_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LISTS_REMOVE_ENTITIES_MESSAGE,
             allow_not_found=False,
         )
 
@@ -490,6 +568,14 @@ def lookup_command(
             backend_response = client.search_detection_rules(lookup_payload=lookup_payload)
         elif command == COLLECTIVE_INSIGHTS_COMMAND:
             backend_response = client.post_collective_insights(lookup_payload=lookup_payload)
+        elif command == LISTS_SEARCH_COMMAND:
+            backend_response = client.search_lists(lookup_payload=lookup_payload)
+        elif command == LISTS_ENTITIES_COMMAND:
+            backend_response = client.lookup_list_entities(lookup_payload=lookup_payload)
+        elif command == LISTS_ADD_ENTITIES_COMMAND:
+            backend_response = client.add_list_entities(lookup_payload=lookup_payload)
+        elif command == LISTS_REMOVE_ENTITIES_COMMAND:
+            backend_response = client.remove_list_entities(lookup_payload=lookup_payload)
         else:
             backend_response = client.lookup_reputation(lookup_payload=lookup_payload)
     except LookupNoResultsError as err:
@@ -556,6 +642,7 @@ def main() -> None:
             LOOKUP_INTELLIGENCE_COMMAND,
             *SEARCH_COMMANDS,
             COLLECTIVE_INSIGHTS_COMMAND,
+            *LISTS_COMMANDS,
         ):
             return_results(
                 lookup_command(

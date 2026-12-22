@@ -32,6 +32,10 @@ class StubLookupClient:
     captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_detection_rules_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_collective_insights_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_lists_search_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_lists_entities_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_lists_add_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_lists_remove_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -72,6 +76,38 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_collective_insights_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def search_lists(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_lists_search_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def lookup_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_lists_entities_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def add_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_lists_add_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def remove_list_entities(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_lists_remove_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -893,7 +929,10 @@ def test_lookup_command_routes_rf_collective_insight_to_collective_insights_endp
             "result_actions": [
                 {
                     "outputs_prefix": "RecordedFuture.CollectiveInsight",
-                    "readable_output": "### Collective Insights Detection Submitted\nDetection for ip `8.8.8.8` was posted (status: OK).",
+                    "readable_output": (
+                        "### Collective Insights Detection Submitted\n"
+                        "Detection for ip `8.8.8.8` was posted (status: OK)."
+                    ),
                     "raw_response": {
                         "outputs": {
                             "status": "OK",
@@ -986,3 +1025,164 @@ def test_rf_collective_insight_raises_error_for_backend_404() -> None:
             command_args={"entity_type": "ip", "entity_name": "8.8.8.8"},
             calling_context=None,
         )
+
+
+def test_rf_lists_search_routes_to_lists_search_endpoint() -> None:
+    response = {
+        "result_actions": [
+            {
+                "outputs_prefix": "RecordedFuture.List",
+                "outputs_key_field": "id",
+                "outputs": [{"id": "report:abc", "name": "Test List"}],
+                "readable_output": "### Lists\n",
+                "raw_response": {"lists": [{"id": "report:abc"}]},
+            }
+        ]
+    }
+    client = StubLookupClient(lookup_response=response)
+
+    results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-lists-search",
+        command_args={"contains": "Test", "limit": "10"},
+        calling_context=None,
+    )
+
+    assert len(client.captured_lists_search_payloads) == 1
+    assert client.captured_lists_search_payloads[0]["demisto_command"] == "rf-lists-search"
+    assert client.captured_lists_search_payloads[0]["demisto_args"] == {"contains": "Test", "limit": "10"}
+    assert len(results) == 1
+    assert results[0].outputs_prefix == "RecordedFuture.List"
+    assert results[0].outputs_key_field == "id"
+
+
+def test_rf_lists_entities_routes_to_lists_entities_endpoint() -> None:
+    response = {
+        "result_actions": [
+            {
+                "outputs_prefix": "RecordedFuture.List",
+                "outputs_key_field": "id",
+                "outputs": [{"id": "report:abc", "name": "Test List", "Entities": []}],
+                "readable_output": "### Entities in Test List\n",
+                "raw_response": {"lists": []},
+            }
+        ]
+    }
+    client = StubLookupClient(lookup_response=response)
+
+    results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-lists-entities",
+        command_args={"list_id": "report:abc"},
+        calling_context=None,
+    )
+
+    assert len(client.captured_lists_entities_payloads) == 1
+    assert client.captured_lists_entities_payloads[0]["demisto_args"] == {"list_id": "report:abc"}
+    assert len(results) == 1
+    assert results[0].outputs_prefix == "RecordedFuture.List"
+
+
+def test_rf_lists_add_entities_routes_to_lists_add_endpoint() -> None:
+    response = {
+        "result_actions": [
+            {
+                "outputs_prefix": "RecordedFuture.List.Entities",
+                "outputs_key_field": "id",
+                "outputs": [{"id": "ip:8.8.8.8", "action_result": "added"}],
+                "readable_output": "### Added entities\n",
+                "raw_response": {"entities": []},
+            }
+        ]
+    }
+    client = StubLookupClient(lookup_response=response)
+    args = {"list_id": "report:abc", "entity_ids": "ip:8.8.8.8"}
+
+    results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-lists-add-entities",
+        command_args=args,
+        calling_context=None,
+    )
+
+    assert len(client.captured_lists_add_payloads) == 1
+    assert client.captured_lists_add_payloads[0]["demisto_args"] == args
+    assert len(results) == 1
+    assert results[0].outputs_prefix == "RecordedFuture.List.Entities"
+
+
+def test_rf_lists_remove_entities_routes_to_lists_remove_endpoint() -> None:
+    response = {
+        "result_actions": [
+            {
+                "outputs_prefix": "RecordedFuture.List.Entities",
+                "outputs_key_field": "id",
+                "outputs": [{"id": "ip:8.8.8.8", "action_result": "removed"}],
+                "readable_output": "### Removed entities\n",
+                "raw_response": {"entities": []},
+            }
+        ]
+    }
+    client = StubLookupClient(lookup_response=response)
+    args = {"list_id": "report:abc", "entity_names": "8.8.8.8", "entity_type": "IpAddress"}
+
+    results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-lists-remove-entities",
+        command_args=args,
+        calling_context=None,
+    )
+
+    assert len(client.captured_lists_remove_payloads) == 1
+    assert client.captured_lists_remove_payloads[0]["demisto_args"] == args
+    assert len(results) == 1
+
+
+def test_client_list_methods_hit_expected_v3_paths() -> None:
+    captured_urls: list[str] = []
+
+    class RecordingClient(RecordedFutureIntelligence.Client):
+        def __init__(self) -> None:
+            super().__init__(base_url="https://example.com", verify=True, headers={}, proxy=False)
+
+        def _http_request(self, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
+            captured_urls.append(kwargs["url_suffix"])
+            return {"result_actions": []}
+
+    client = RecordingClient()
+    client.search_lists(lookup_payload={})
+    client.lookup_list_entities(lookup_payload={})
+    client.add_list_entities(lookup_payload={})
+    client.remove_list_entities(lookup_payload={})
+
+    assert captured_urls == [
+        "/v3/lists/search",
+        "/v3/lists/entities",
+        "/v3/lists/add",
+        "/v3/lists/remove",
+    ]
+
+
+def test_rf_lists_search_hides_422_pydantic_details() -> None:
+    client = ApiErrorLookupClient(
+        status_code=422,
+        response_body={"detail": [{"msg": "raw pydantic validation detail"}]},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Invalid rf-lists-search arguments. Please check the command arguments.",
+    ) as error:
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-lists-search",
+            command_args={"limit": "-1"},
+            calling_context=None,
+        )
+
+    assert "raw pydantic validation detail" not in str(error.value)

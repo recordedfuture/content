@@ -1349,6 +1349,174 @@ script:
         - contextPath: RecordedFuture.CollectiveInsight.status
           description: Request status.
           type: string
+    - name: rf-lists-search
+      description: Search for lists in Recorded Future.
+      arguments:
+        - name: list_names
+          required: false
+          isArray: true
+          description: Filter by exact list names.
+        - name: contains
+          required: false
+          description: Filter by partial list name match.
+        - name: limit
+          required: false
+          defaultValue: "100"
+          description: Maximum number of lists to return.
+        - name: include
+          required: false
+          description: Set to 'all' to include all lists accessible by your organization.
+          auto: PREDEFINED
+          predefined:
+            - all
+      outputs:
+        - contextPath: RecordedFuture.List.id
+          description: List ID.
+          type: string
+        - contextPath: RecordedFuture.List.name
+          description: List name.
+          type: string
+        - contextPath: RecordedFuture.List.type
+          description: List type.
+          type: string
+        - contextPath: RecordedFuture.List.created
+          description: List creation timestamp.
+          type: date
+        - contextPath: RecordedFuture.List.updated
+          description: List last update timestamp.
+          type: date
+        - contextPath: RecordedFuture.List.owner_id
+          description: List owner ID.
+          type: string
+        - contextPath: RecordedFuture.List.owner_name
+          description: List owner name.
+          type: string
+    - name: rf-lists-entities
+      description: Fetch entities belonging to one or more Recorded Future lists.
+      arguments:
+        - name: list_id
+          required: true
+          isArray: true
+          description: Recorded Future list ID (or comma-separated list of list IDs).
+      outputs:
+        - contextPath: RecordedFuture.List.id
+          description: List ID.
+          type: string
+        - contextPath: RecordedFuture.List.name
+          description: List name.
+          type: string
+        - contextPath: RecordedFuture.List.type
+          description: List type.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.id
+          description: Entity ID.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.name
+          description: Entity name.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.type
+          description: Entity type.
+          type: string
+    - name: rf-lists-add-entities
+      description: Add entities to a Recorded Future list.
+      arguments:
+        - name: list_id
+          required: true
+          description: Recorded Future list ID.
+        - name: entity_ids
+          required: false
+          isArray: true
+          description: Comma-separated list of Recorded Future entity IDs to add. Mutually exclusive with entity_names.
+        - name: entity_names
+          required: false
+          isArray: true
+          description: Comma-separated list of entity names to resolve and add. Mutually exclusive with entity_ids.
+        - name: entity_type
+          required: false
+          description: Optional entity type filter when resolving entity_names.
+          auto: PREDEFINED
+          predefined:
+            - IpAddress
+            - InternetDomainName
+            - Hash
+            - CyberVulnerability
+            - URL
+            - Malware
+            - Company
+            - Organization
+            - Person
+            - Product
+            - Technology
+            - ThreatActor
+            - MitreAttackIdentifier
+            - Username
+            - EmailAddress
+      outputs:
+        - contextPath: RecordedFuture.List.Entities.id
+          description: Entity ID.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.name
+          description: Entity name.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.type
+          description: Entity type.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.input_value
+          description: Input value provided in the request.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.action_result
+          description: Result of adding the entity (e.g., added, unchanged, error).
+          type: string
+    - name: rf-lists-remove-entities
+      description: Remove entities from a Recorded Future list.
+      arguments:
+        - name: list_id
+          required: true
+          description: Recorded Future list ID.
+        - name: entity_ids
+          required: false
+          isArray: true
+          description: Comma-separated list of Recorded Future entity IDs to remove. Mutually exclusive with entity_names.
+        - name: entity_names
+          required: false
+          isArray: true
+          description: Comma-separated list of entity names to resolve and remove. Mutually exclusive with entity_ids.
+        - name: entity_type
+          required: false
+          description: Optional entity type filter when resolving entity_names.
+          auto: PREDEFINED
+          predefined:
+            - IpAddress
+            - InternetDomainName
+            - Hash
+            - CyberVulnerability
+            - URL
+            - Malware
+            - Company
+            - Organization
+            - Person
+            - Product
+            - Technology
+            - ThreatActor
+            - MitreAttackIdentifier
+            - Username
+            - EmailAddress
+      outputs:
+        - contextPath: RecordedFuture.List.Entities.id
+          description: Entity ID.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.name
+          description: Entity name.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.type
+          description: Entity type.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.input_value
+          description: Input value provided in the request.
+          type: string
+        - contextPath: RecordedFuture.List.Entities.action_result
+          description: Result of removing the entity (e.g., removed, unchanged, error).
+          type: string
 fromversion: 6.0.0
 beta: false
 tests:

@@ -30,6 +30,7 @@ class StubLookupClient:
     captured_lookup_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_intelligence_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_malware_search_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -54,6 +55,14 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_links_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def search_malware(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_malware_search_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -715,3 +724,101 @@ def test_rf_links_does_not_treat_404_in_error_text_as_not_found() -> None:
             command_args={"entity_id": "idn:404.example"},
             calling_context=None,
         )
+
+
+MALWARE_SEARCH_OUTPUTS = [
+    {
+        "id": "KeKbIb",
+        "name": "Emotet",
+        "type": "Malware",
+        "intelCard": "https://app.recordedfuture.com/live/sc/entity/KeKbIb?utm_source=xsoar",
+    },
+    {
+        "id": "mCRbN0",
+        "name": "Emotet Loader",
+        "type": "Malware",
+        "intelCard": "https://app.recordedfuture.com/portal/intelligence-card/mCRbN0/overview?utm_source=xsoar",
+    },
+]
+
+
+def test_lookup_command_routes_rf_malware_search_to_malware_search_endpoint() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.Malware",
+                    "outputs_key_field": "name",
+                    "readable_output": "### Results for malware search",
+                    "raw_response": {"outputs": MALWARE_SEARCH_OUTPUTS},
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-malware-search",
+        command_args={"freetext": "emotet", "limit": "2"},
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_malware_search_payloads) == 1
+    payload = stub_lookup_client.captured_malware_search_payloads[0]
+    assert payload["demisto_command"] == "rf-malware-search"
+    assert payload["demisto_args"] == {"freetext": "emotet", "limit": "2"}
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert stub_lookup_client.captured_intelligence_payloads == []
+    assert stub_lookup_client.captured_links_payloads == []
+
+    assert len(command_results) == 1
+    result = command_results[0]
+    assert result.indicator is None
+    assert result.outputs_prefix == "RecordedFuture.Malware"
+    assert result.outputs_key_field == "name"
+    assert result.outputs == MALWARE_SEARCH_OUTPUTS
+    assert result.to_context()["EntryContext"] == {
+        "RecordedFuture.Malware(val.name && val.name == obj.name)": MALWARE_SEARCH_OUTPUTS
+    }
+
+
+def test_rf_malware_search_empty_result_writes_no_context() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.Malware",
+                    "outputs_key_field": "name",
+                    "readable_output": "No records found",
+                    "raw_response": {"outputs": []},
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-malware-search",
+        command_args={"freetext": "no-such-malware"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    entry = command_results[0].to_context()
+    assert entry["HumanReadable"] == "No records found"
+    assert entry["EntryContext"] == {}
+
+
+def test_rf_malware_search_returns_no_results_entry_for_backend_404() -> None:
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=NotFoundLookupClient(),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-malware-search",
+        command_args={"freetext": "emotet"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No results found."

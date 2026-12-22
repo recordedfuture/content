@@ -1219,6 +1219,30 @@ script:
         - contextPath: RecordedFuture.Links.links
           description: Linked entities grouped by linked entity type, with attributes flattened onto each entry.
           type: Unknown
+    - name: rf-malware-search
+      description: Search for malware in Recorded Future by name or ID.
+      arguments:
+        - name: freetext
+          required: false
+          default: true
+          description: Part of malware name or ID to search for.
+        - name: limit
+          required: false
+          defaultValue: '10'
+          description: How many records to retrieve (1-1000). Default is 10.
+      outputs:
+        - contextPath: RecordedFuture.Malware.id
+          description: Recorded Future malware ID.
+          type: string
+        - contextPath: RecordedFuture.Malware.name
+          description: Recorded Future malware name.
+          type: string
+        - contextPath: RecordedFuture.Malware.type
+          description: Recorded Future entity type (always "Malware").
+          type: string
+        - contextPath: RecordedFuture.Malware.intelCard
+          description: Recorded Future intelligence card URL.
+          type: string
 fromversion: 6.0.0
 beta: false
 tests:

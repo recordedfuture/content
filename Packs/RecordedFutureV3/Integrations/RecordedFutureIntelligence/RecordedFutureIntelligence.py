@@ -14,9 +14,11 @@ STATUS_TO_RETRY = [500, 501, 502, 503, 504]
 LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
 LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
 LINKS_SEARCH_PATH = "/v3/links/search"
+MALWARE_SEARCH_PATH = "/v3/malware/search"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 LINKS_SEARCH_COMMAND = "rf-links"
+MALWARE_SEARCH_COMMAND = "rf-malware-search"
 
 __version__ = "1.0.0"
 INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
@@ -159,6 +161,16 @@ class Client(BaseClient):
                 raise DemistoException(INVALID_LINKS_ARGUMENTS_MESSAGE) from err
             message = _get_api_error_message(error=err)
             raise DemistoException(message or FAILED_LINKS_SEARCH_MESSAGE) from err
+
+    def search_malware(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._lookup(
+            url_suffix=MALWARE_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+        )
 
 
 def _is_lookup_not_found_error(*, error: DemistoException) -> bool:
@@ -423,6 +435,8 @@ def lookup_command(
             backend_response = client.lookup_intelligence(lookup_payload=lookup_payload)
         elif command == LINKS_SEARCH_COMMAND:
             backend_response = client.search_links(lookup_payload=lookup_payload)
+        elif command == MALWARE_SEARCH_COMMAND:
+            backend_response = client.search_malware(lookup_payload=lookup_payload)
         else:
             backend_response = client.lookup_reputation(lookup_payload=lookup_payload)
     except LookupNoResultsError as err:
@@ -488,6 +502,7 @@ def main() -> None:
             *LOOKUP_REPUTATION_COMMANDS,
             LOOKUP_INTELLIGENCE_COMMAND,
             LINKS_SEARCH_COMMAND,
+            MALWARE_SEARCH_COMMAND,
         ):
             return_results(
                 lookup_command(

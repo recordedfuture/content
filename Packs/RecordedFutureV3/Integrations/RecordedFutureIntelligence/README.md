@@ -357,3 +357,31 @@ Searches Recorded Future detection rules (YARA, Sigma, Snort) for an entity by e
 | RecordedFuture.DetectionRules.rules.entities.name | string | Recorded Future entity name associated with the detection rule. |
 | RecordedFuture.DetectionRules.rules.content | string | Detection rule content. |
 | RecordedFuture.DetectionRules.rules.file_name | string | Detection rule file name. |
+
+### rf-collective-insight
+
+***
+Posts a detection to Recorded Future Collective Insights.
+
+#### Base Command
+
+`rf-collective-insight`
+
+#### Input
+
+| **Argument Name** | **Description** | **Required** |
+| --- | --- | --- |
+| entity_type | Type of the IOC (`ip`, `hash`, `domain`, `vulnerability`, or `url`). | Required |
+| entity_name | Value of the IOC itself. | Required |
+| entity_source_type | Used to describe what log source the IOC came from. | Optional |
+| incident_name | Title of the incident related to the IOC. | Optional |
+| incident_id | ID of the incident related to the IOC. | Optional |
+| incident_type | Attack vector associated with the incident (e.g., `C2`, `Phishing`). | Optional |
+| mitre_codes | Comma-separated list of MITRE ATT&CK codes associated with the IOC. | Optional |
+| malwares | Comma-separated list of known malware associated with the IOC. | Optional |
+
+#### Context Output
+
+| **Path** | **Type** | **Description** |
+| --- | --- | --- |
+| RecordedFuture.CollectiveInsights.status | string | Request status. |

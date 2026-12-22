@@ -295,7 +295,7 @@ Searches Recorded Future links for an entity by entity ID or by entity name and 
 
 | **Argument Name** | **Description** | **Required** |
 | --- | --- | --- |
-| entity_id | Recorded Future entity ID to search links for (e.g., `ip:8.8.8.8`). Mutually exclusive with `entity_name` and `entity_type`. | Optional |
+| entity_id | Recorded Future entity ID to search links for, e.g. `ip:8.8.8.8`, `idn:google.com`, `url:http://example.com/path`, `hash:<sha256>` or `mitre:T1059`. Other entities such as CVEs and malware have opaque IDs, so use `entity_name` and `entity_type` for those. Mutually exclusive with `entity_name` and `entity_type`. | Optional |
 | entity_name | Name of the entity to search links for. Must be provided together with `entity_type` when `entity_id` is omitted. | Optional |
 | entity_type | Entity type for Entity Match resolution (`IpAddress`, `URL`, `InternetDomainName`, `Hash`, `CyberVulnerability`, `CyberThreatActorCategory`, `AttackVector`, `Company`, `FileContent`, `Malware`, `MalwareCategory`, `MalwareSignature`, `MitreAttackIdentifier`, `Organization`, `Person`, or `Username`). | Optional |
 | source_type | Link source filter: `technical` or `insikt`. | Optional |

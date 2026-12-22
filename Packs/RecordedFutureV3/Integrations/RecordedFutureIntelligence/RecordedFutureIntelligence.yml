@@ -1168,7 +1168,7 @@ script:
       arguments:
         - name: entity_id
           required: false
-          description: Recorded Future entity ID to search links for (e.g. "ip:8.8.8.8"). Mutually exclusive with entity_name and entity_type.
+          description: Recorded Future entity ID to search links for, e.g. "ip:8.8.8.8", "idn:google.com", "url:http://example.com/path", "hash:<sha256>" or "mitre:T1059". Other entities such as CVEs and malware have opaque IDs, so use entity_name and entity_type for those. Mutually exclusive with entity_name and entity_type.
         - name: entity_name
           required: false
           description: Name of the entity to search links for. Must be provided together with entity_type when entity_id is omitted.

@@ -582,7 +582,7 @@ def test_lookup_command_routes_rf_links_to_links_search_endpoint() -> None:
             "result_actions": [
                 {
                     "outputs_prefix": "RecordedFuture.Links",
-                    "outputs_key_field": "id",
+                    "outputs_key_field": "entity.id",
                     "readable_output": "### Links search result",
                     "raw_response": {
                         "outputs": [
@@ -623,7 +623,7 @@ def test_lookup_command_routes_rf_links_to_links_search_endpoint() -> None:
     assert len(command_results) == 1
     assert command_results[0].indicator is None
     assert command_results[0].outputs_prefix == "RecordedFuture.Links"
-    assert command_results[0].outputs_key_field == "id"
+    assert command_results[0].outputs_key_field == "entity.id"
     assert command_results[0].outputs[0]["entity"]["id"] == "ip:8.8.8.8"
 
 

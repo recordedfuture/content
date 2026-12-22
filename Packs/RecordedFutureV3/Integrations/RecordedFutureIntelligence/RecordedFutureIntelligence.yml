@@ -1163,6 +1163,62 @@ script:
         - contextPath: RecordedFuture.Malware.links
           description: Linked entities grouped by link type and category.
           type: Unknown
+    - name: rf-links
+      description: Search Recorded Future links for an entity by entity ID or by entity name and type.
+      arguments:
+        - name: entity_id
+          required: false
+          description: Recorded Future entity ID to search links for, e.g. "ip:8.8.8.8", "idn:google.com", "url:http://example.com/path", "hash:<sha256>" or "mitre:T1059". Other entities such as CVEs and malware have opaque IDs, so use entity_name and entity_type for those. Mutually exclusive with entity_name and entity_type.
+        - name: entity_name
+          required: false
+          description: Name of the entity to search links for. Must be provided together with entity_type when entity_id is omitted.
+        - name: entity_type
+          required: false
+          description: Type of the entity to search links for. Must be provided together with entity_name when entity_id is omitted.
+          auto: PREDEFINED
+          predefined:
+            - IpAddress
+            - URL
+            - InternetDomainName
+            - Hash
+            - CyberVulnerability
+            - CyberThreatActorCategory
+            - AttackVector
+            - Company
+            - FileContent
+            - Malware
+            - MalwareCategory
+            - MalwareSignature
+            - MitreAttackIdentifier
+            - Organization
+            - Person
+            - Username
+        - name: source_type
+          required: false
+          description: Source of the links to be fetched. Can be "technical" or "insikt".
+          auto: PREDEFINED
+          predefined:
+            - technical
+            - insikt
+        - name: timeframe
+          required: false
+          description: Time range of technical links to be fetched (e.g. "-1d" or "30d").
+        - name: technical_type
+          required: false
+          description: Type of technical source to fetch links from (e.g. "type:MalwareAnalysis", "type:InfrastructureAnalysis", "type:NetworkTrafficAnalysis", or "type:TTPAnalysis").
+      outputs:
+        - contextPath: RecordedFuture.Links.entity.id
+          description: Recorded Future entity identifier.
+          type: string
+        - contextPath: RecordedFuture.Links.entity.name
+          description: Recorded Future entity name.
+          type: string
+        - contextPath: RecordedFuture.Links.entity.type
+          description: Recorded Future entity type.
+          type: string
+        - contextPath: RecordedFuture.Links.links
+          description: Linked entities grouped by linked entity type, with attributes flattened onto each entry.
+          type: Unknown
 fromversion: 6.0.0
 beta: false
 tests:

@@ -27,12 +27,9 @@ DEFAULT_INTEGRATION_PARAMS = {
 @dataclass
 class StubLookupClient:
     lookup_response: dict[str, Any]
-    captured_lookup_payloads: list[dict[str, Any]] = field(
-        default_factory=list
-    )
-    captured_intelligence_payloads: list[dict[str, Any]] = field(
-        default_factory=list
-    )
+    captured_lookup_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_intelligence_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -51,10 +48,27 @@ class StubLookupClient:
         self.captured_intelligence_payloads.append(lookup_payload)
         return self.lookup_response
 
+    def search_links(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_links_payloads.append(lookup_payload)
+        return self.lookup_response
+
     def whoami(self) -> dict[str, Any]:
         if self.whoami_error is not None:
             raise self.whoami_error
         return {"status": "ok"}
+
+
+@dataclass
+class StubHttpResponse:
+    status_code: int
+    body: dict[str, Any]
+
+    def json(self) -> dict[str, Any]:
+        return self.body
 
 
 class NotFoundLookupClient(RecordedFutureIntelligence.Client):
@@ -68,7 +82,42 @@ class NotFoundLookupClient(RecordedFutureIntelligence.Client):
 
     def _http_request(self, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
         del kwargs
-        raise RecordedFutureIntelligence.DemistoException("404 Not Found")
+        raise RecordedFutureIntelligence.DemistoException(
+            "Error in API call [404] - Not Found",
+            res=StubHttpResponse(
+                status_code=404,
+                body={"return_error": {"message": "No results found."}},
+            ),
+        )
+
+
+class ApiErrorLookupClient(RecordedFutureIntelligence.Client):
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        response_body: dict[str, Any],
+        error_message: str | None = None,
+    ) -> None:
+        super().__init__(
+            base_url="https://example.com",
+            verify=True,
+            headers={},
+            proxy=False,
+        )
+        self._status_code = status_code
+        self._response_body = response_body
+        self._error_message = error_message
+
+    def _http_request(self, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
+        del kwargs
+        raise RecordedFutureIntelligence.DemistoException(
+            self._error_message or f"Error in API call [{self._status_code}]",
+            res=StubHttpResponse(
+                status_code=self._status_code,
+                body=self._response_body,
+            ),
+        )
 
 
 def _build_stub_lookup_client(
@@ -87,9 +136,7 @@ def _get_indicator_score(*, indicator: Any) -> Any:
     return getattr(dbot_score, "score", None)
 
 
-def test_lookup_command_builds_backend_payload_with_cleaned_calling_context() -> (
-    None
-):
+def test_lookup_command_builds_backend_payload_with_cleaned_calling_context() -> None:
     demisto_params = {
         **DEFAULT_INTEGRATION_PARAMS,
         "collective_insights": "off",
@@ -104,7 +151,7 @@ def test_lookup_command_builds_backend_payload_with_cleaned_calling_context() ->
             "result_actions": [
                 {
                     "raw_response": {"outputs": {}},
-                        "readable_output": "No records found",
+                    "readable_output": "No records found",
                 }
             ]
         }
@@ -118,9 +165,7 @@ def test_lookup_command_builds_backend_payload_with_cleaned_calling_context() ->
         calling_context={
             "args": {"ip": "8.8.8.8"},
             "context": {
-                "Incidents": [
-                    {"id": "1", "name": "incident", "type": "type", "x": 1}
-                ],
+                "Incidents": [{"id": "1", "name": "incident", "type": "type", "x": 1}],
                 "ExecutionContext": {"internal": "remove"},
             },
         },
@@ -152,11 +197,7 @@ def test_lookup_command_builds_backend_payload_with_cleaned_calling_context() ->
             },
             "callingContext": {
                 "args": {"ip": "8.8.8.8"},
-                "context": {
-                    "Incidents": [
-                        {"id": "1", "name": "incident", "type": "type"}
-                    ]
-                },
+                "context": {"Incidents": [{"id": "1", "name": "incident", "type": "type"}]},
             },
         }
     ]
@@ -175,24 +216,25 @@ def test_lookup_command_returns_no_results_entry_for_backend_404() -> None:
     assert command_results[0].readable_output == "No results found."
 
 
-def test_process_lookup_response_creates_ip_indicator_from_backend_payload() -> (
-    None
-):
+def test_process_lookup_response_creates_ip_indicator_from_backend_payload() -> None:
     command_results = RecordedFutureIntelligence._process_lookup_response(
         lookup_response={
             "result_actions": [
                 {
-                    "indicator": {"type": "ip", "ip": "8.8.8.8",
-                            "description": "Test description", "dbot_score": {
+                    "indicator": {
+                        "type": "ip",
+                        "ip": "8.8.8.8",
+                        "description": "Test description",
+                        "dbot_score": {
                             "indicator": "8.8.8.8",
                             "indicator_type": "ip",
                             "integration_name": "Recorded Future Intelligence",
                             "score": RecordedFutureIntelligence.Common.DBotScore.SUSPICIOUS,
                             "reliability": "B - Usually reliable",
-                        },},
+                        },
+                    },
                     "outputs_prefix": "RecordedFuture.IP",
-                        
-                        "raw_response": {"outputs": {"name": "8.8.8.8"}},
+                    "raw_response": {"outputs": {"name": "8.8.8.8"}},
                 }
             ]
         }
@@ -201,42 +243,42 @@ def test_process_lookup_response_creates_ip_indicator_from_backend_payload() -> 
     created_indicator = cast(Any, command_results[0].indicator)
     assert created_indicator.ip == "8.8.8.8"
     assert created_indicator.description == "Test description"
-    assert (
-        _get_indicator_score(indicator=created_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.SUSPICIOUS
-    )
+    assert _get_indicator_score(indicator=created_indicator) == RecordedFutureIntelligence.Common.DBotScore.SUSPICIOUS
 
 
-def test_process_lookup_response_creates_cve_indicator_from_backend_payload() -> (
-    None
-):
+def test_process_lookup_response_creates_cve_indicator_from_backend_payload() -> None:
     command_results = RecordedFutureIntelligence._process_lookup_response(
         lookup_response={
             "result_actions": [
                 {
-                    "indicator": {"type": "cve", "id": "CVE-2025-0001",
-                            "cvss": 9.8,
-                            "published": "2025-01-01T00:00:00Z",
-                            "modified": "2025-01-02T00:00:00Z",
-                            "description": "Remote code execution",
-                            "cvss_version": "3.1",
-                            "cvss_score": 9.8,
-                            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "dbot_score": {
+                    "indicator": {
+                        "type": "cve",
+                        "id": "CVE-2025-0001",
+                        "cvss": 9.8,
+                        "published": "2025-01-01T00:00:00Z",
+                        "modified": "2025-01-02T00:00:00Z",
+                        "description": "Remote code execution",
+                        "cvss_version": "3.1",
+                        "cvss_score": 9.8,
+                        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                        "dbot_score": {
                             "indicator": "CVE-2025-0001",
                             "indicator_type": "cve",
                             "integration_name": "Recorded Future Intelligence",
                             "score": RecordedFutureIntelligence.Common.DBotScore.BAD,
                             "malicious_description": "Score above 65",
                             "reliability": "B - Usually reliable",
-                        },},
+                        },
+                    },
                     "outputs_prefix": "RecordedFuture.CVE",
-                        
-                        "raw_response": {"outputs": {
+                    "raw_response": {
+                        "outputs": {
                             "name": "CVE-2025-0001",
                             "portalUrl": "https://app.recordedfuture.com/portal/intelligence-card/vulnerability:CVE-2025-0001/overview?utm_source=xsoar",
-                        }},
-                        "readable_output": "ok",
-                        "outputs_key_field": "name",
+                        }
+                    },
+                    "readable_output": "ok",
+                    "outputs_key_field": "name",
                 }
             ]
         }
@@ -247,16 +289,10 @@ def test_process_lookup_response_creates_cve_indicator_from_backend_payload() ->
     assert created_indicator.cvss == 9.8
     assert created_indicator.cvss_score == 9.8
     assert created_indicator.cvss_version == "3.1"
-    assert (
-        created_indicator.cvss_vector
-        == "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-    )
+    assert created_indicator.cvss_vector == "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
     assert created_indicator.published == "2025-01-01T00:00:00Z"
     assert created_indicator.modified == "2025-01-02T00:00:00Z"
-    assert (
-        _get_indicator_score(indicator=created_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.BAD
-    )
+    assert _get_indicator_score(indicator=created_indicator) == RecordedFutureIntelligence.Common.DBotScore.BAD
     assert (
         command_results[0].outputs["portalUrl"]
         == "https://app.recordedfuture.com/portal/intelligence-card/vulnerability:CVE-2025-0001/overview?utm_source=xsoar"
@@ -268,17 +304,21 @@ def test_process_lookup_response_preserves_zero_cve_cvss_values() -> None:
         lookup_response={
             "result_actions": [
                 {
-                    "indicator": {"type": "cve", "id": "CVE-2025-9999",
-                            "cvss": 0.0,
-                            "published": "",
-                            "modified": "",
-                            "description": "No impact",
-                            "cvss_score": 0.0, "dbot_score": {
+                    "indicator": {
+                        "type": "cve",
+                        "id": "CVE-2025-9999",
+                        "cvss": 0.0,
+                        "published": "",
+                        "modified": "",
+                        "description": "No impact",
+                        "cvss_score": 0.0,
+                        "dbot_score": {
                             "indicator": "CVE-2025-9999",
                             "indicator_type": "cve",
                             "integration_name": "Recorded Future Intelligence",
                             "score": RecordedFutureIntelligence.Common.DBotScore.NONE,
-                        },},
+                        },
+                    },
                     "raw_response": {"outputs": {"name": "CVE-2025-9999"}},
                 }
             ]
@@ -288,10 +328,7 @@ def test_process_lookup_response_preserves_zero_cve_cvss_values() -> None:
     created_indicator = cast(Any, command_results[0].indicator)
     assert created_indicator.cvss == 0.0
     assert created_indicator.cvss_score == 0.0
-    assert (
-        _get_indicator_score(indicator=created_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.NONE
-    )
+    assert _get_indicator_score(indicator=created_indicator) == RecordedFutureIntelligence.Common.DBotScore.NONE
 
 
 def test_process_lookup_response_creates_hashless_file_indicator() -> None:
@@ -318,21 +355,16 @@ def test_process_lookup_response_creates_hashless_file_indicator() -> None:
     created_indicator = cast(Any, command_results[0].indicator)
     assert created_indicator.md5 is None
     assert created_indicator.dbot_score.message == "No Risk Observed"
-    assert (
-        _get_indicator_score(indicator=created_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.GOOD
-    )
+    assert _get_indicator_score(indicator=created_indicator) == RecordedFutureIntelligence.Common.DBotScore.GOOD
 
 
-def test_process_lookup_response_supports_command_results_only_action() -> (
-    None
-):
+def test_process_lookup_response_supports_command_results_only_action() -> None:
     command_results = RecordedFutureIntelligence._process_lookup_response(
         lookup_response={
             "result_actions": [
                 {
                     "raw_response": {"outputs": {}},
-                        "readable_output": "No records found",
+                    "readable_output": "No records found",
                 }
             ]
         }
@@ -351,9 +383,7 @@ _DOMAIN_DBOT_SCORE = {
 }
 
 
-def test_process_lookup_response_ignores_fields_unknown_to_this_pack_version() -> (
-    None
-):
+def test_process_lookup_response_ignores_fields_unknown_to_this_pack_version() -> None:
     command_results = RecordedFutureIntelligence._process_lookup_response(
         lookup_response={
             "result_actions": [
@@ -374,15 +404,10 @@ def test_process_lookup_response_ignores_fields_unknown_to_this_pack_version() -
 
     created_indicator = cast(Any, command_results[0].indicator)
     assert created_indicator.domain == "example.com"
-    assert (
-        _get_indicator_score(indicator=created_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.BAD
-    )
+    assert _get_indicator_score(indicator=created_indicator) == RecordedFutureIntelligence.Common.DBotScore.BAD
 
 
-def test_process_lookup_response_passes_plain_command_results_fields_through() -> (
-    None
-):
+def test_process_lookup_response_passes_plain_command_results_fields_through() -> None:
     command_results = RecordedFutureIntelligence._process_lookup_response(
         lookup_response={
             "result_actions": [
@@ -424,9 +449,7 @@ def test_process_lookup_response_skips_indicator_of_unsupported_type() -> None:
     assert command_results[0].indicator is None
 
 
-def test_process_lookup_response_raises_readable_error_for_broken_indicator() -> (
-    None
-):
+def test_process_lookup_response_raises_readable_error_for_broken_indicator() -> None:
     with pytest.raises(
         RecordedFutureIntelligence.DemistoException,
         match="Invalid domain indicator",
@@ -450,16 +473,12 @@ def test_test_module_command_returns_backend_error_message() -> None:
     )
 
     with pytest.raises(RecordedFutureIntelligence.DemistoException) as error:
-        RecordedFutureIntelligence.test_module_command(
-            client=cast(RecordedFutureIntelligence.Client, stub_lookup_client)
-        )
+        RecordedFutureIntelligence.test_module_command(client=cast(RecordedFutureIntelligence.Client, stub_lookup_client))
 
     assert str(error.value) == "Failed due to - HTTP 401 Unauthorized"
 
 
-def test_lookup_command_routes_rf_intelligence_to_intelligence_endpoint() -> (
-    None
-):
+def test_lookup_command_routes_rf_intelligence_to_intelligence_endpoint() -> None:
     stub_lookup_client = _build_stub_lookup_client(
         lookup_response={
             "result_actions": [
@@ -512,14 +531,9 @@ def test_lookup_command_routes_rf_intelligence_to_intelligence_endpoint() -> (
     assert primary_indicator.asn == "AS15169"
     assert primary_indicator.as_owner == "Google LLC"
     assert primary_indicator.geo_country == "United States"
-    assert (
-        _get_indicator_score(indicator=primary_indicator)
-        == RecordedFutureIntelligence.Common.DBotScore.BAD
-    )
+    assert _get_indicator_score(indicator=primary_indicator) == RecordedFutureIntelligence.Common.DBotScore.BAD
     assert command_results[0].outputs == {"name": "8.8.8.8", "riskScore": 72}
-    assert command_results[0].raw_response["intelligence"] == {
-        "data": {"entity": {"name": "8.8.8.8"}}
-    }
+    assert command_results[0].raw_response["intelligence"] == {"data": {"entity": {"name": "8.8.8.8"}}}
 
 
 def test_rf_intelligence_returns_no_results_entry_for_backend_404() -> None:
@@ -560,3 +574,144 @@ def test_rf_intelligence_handles_malware_action_without_indicator() -> None:
     assert command_results[0].indicator is None
     assert command_results[0].outputs_prefix == "RecordedFuture.Malware"
     assert command_results[0].outputs["name"] == "EmotetMost"
+
+
+def test_lookup_command_routes_rf_links_to_links_search_endpoint() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.Links",
+                    "outputs_key_field": "entity.id",
+                    "readable_output": "### Links search result",
+                    "raw_response": {
+                        "outputs": [
+                            {
+                                "entity": {
+                                    "id": "ip:8.8.8.8",
+                                    "name": "8.8.8.8",
+                                    "type": "type:IpAddress",
+                                },
+                                "links": {
+                                    "InternetDomainName": [
+                                        {
+                                            "id": "idn:dns.google",
+                                            "name": "dns.google",
+                                            "source": "technical",
+                                        }
+                                    ]
+                                },
+                            }
+                        ]
+                    },
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-links",
+        command_args={"entity_id": "ip:8.8.8.8", "source_type": "technical"},
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_links_payloads) == 1
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert stub_lookup_client.captured_intelligence_payloads == []
+    assert len(command_results) == 1
+    assert command_results[0].indicator is None
+    assert command_results[0].outputs_prefix == "RecordedFuture.Links"
+    assert command_results[0].outputs_key_field == "entity.id"
+    assert command_results[0].outputs[0]["entity"]["id"] == "ip:8.8.8.8"
+
+
+def test_rf_links_returns_no_results_entry_for_backend_404() -> None:
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=NotFoundLookupClient(),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-links",
+        command_args={"entity_name": "unknown", "entity_type": "Malware"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No records found"
+
+
+def test_rf_links_surfaces_bfi_not_found_message() -> None:
+    client = ApiErrorLookupClient(
+        status_code=404,
+        response_body={"return_error": {"message": "There is no unknown of the Malware in Recorded Future."}},
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=client,
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-links",
+        command_args={"entity_name": "unknown", "entity_type": "Malware"},
+        calling_context=None,
+    )
+
+    assert command_results[0].readable_output == ("There is no unknown of the Malware in Recorded Future.")
+
+
+def test_rf_links_uses_safe_message_for_bfi_api_errors() -> None:
+    client = ApiErrorLookupClient(
+        status_code=500,
+        response_body={"return_error": {"message": "Failed to search links."}},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Failed to search links.",
+    ):
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-links",
+            command_args={"entity_id": "idn:example.com"},
+            calling_context=None,
+        )
+
+
+def test_rf_links_does_not_expose_validation_details() -> None:
+    client = ApiErrorLookupClient(
+        status_code=422,
+        response_body={"detail": [{"msg": "raw pydantic validation detail"}]},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Invalid rf-links arguments. Please check the command arguments.",
+    ) as error:
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-links",
+            command_args={"entity_id": "idn:example.com"},
+            calling_context=None,
+        )
+
+    assert "raw pydantic validation detail" not in str(error.value)
+
+
+def test_rf_links_does_not_treat_404_in_error_text_as_not_found() -> None:
+    client = ApiErrorLookupClient(
+        status_code=400,
+        response_body={},
+        error_message="Error in API call [400] for entity idn:404.example",
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Failed to search links.",
+    ):
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-links",
+            command_args={"entity_id": "idn:404.example"},
+            calling_context=None,
+        )

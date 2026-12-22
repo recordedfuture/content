@@ -15,10 +15,12 @@ LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
 LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
 LINKS_SEARCH_PATH = "/v3/links/search"
 DETECTION_RULES_SEARCH_PATH = "/v3/detection_rules/search"
+COLLECTIVE_INSIGHTS_PATH = "/v3/collective-insights/detections"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 LINKS_SEARCH_COMMAND = "rf-links"
 DETECTION_RULES_SEARCH_COMMAND = "rf-detection-rules"
+COLLECTIVE_INSIGHTS_COMMAND = "rf-collective-insight"
 SEARCH_PATHS = (LINKS_SEARCH_PATH, DETECTION_RULES_SEARCH_PATH)
 SEARCH_COMMANDS = (LINKS_SEARCH_COMMAND, DETECTION_RULES_SEARCH_COMMAND)
 
@@ -30,6 +32,8 @@ NO_LINKS_FOUND_MESSAGE = "No records found"
 INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE = "Invalid rf-detection-rules arguments. Please check the command arguments."
 FAILED_DETECTION_RULES_SEARCH_MESSAGE = "Failed to search detection rules."
 NO_DETECTION_RULES_FOUND_MESSAGE = "No records found"
+INVALID_COLLECTIVE_INSIGHTS_ARGUMENTS_MESSAGE = "Invalid rf-collective-insight arguments. Please check the command arguments."
+FAILED_COLLECTIVE_INSIGHTS_MESSAGE = "Failed to post detection to Collective Insights."
 NO_LOOKUP_RESULTS_MESSAGE = "No results found."
 
 
@@ -104,6 +108,7 @@ class Client(BaseClient):
         *,
         url_suffix: str,
         lookup_payload: dict[str, Any],
+        allow_not_found: bool = True,
     ) -> dict[str, Any]:
         try:
             backend_response = self._http_request(
@@ -115,7 +120,7 @@ class Client(BaseClient):
                 status_list_to_retry=STATUS_TO_RETRY,
             )
         except DemistoException as err:
-            if _is_lookup_not_found_error(error=err):
+            if allow_not_found and _is_lookup_not_found_error(error=err):
                 is_search_path = url_suffix in SEARCH_PATHS
                 message = _get_api_error_message(error=err) if is_search_path else NO_LOOKUP_RESULTS_MESSAGE
                 if is_search_path and message == "No results found.":
@@ -180,6 +185,19 @@ class Client(BaseClient):
             failed_message=FAILED_DETECTION_RULES_SEARCH_MESSAGE,
         )
 
+    def post_collective_insights(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=COLLECTIVE_INSIGHTS_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_COLLECTIVE_INSIGHTS_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_COLLECTIVE_INSIGHTS_MESSAGE,
+            allow_not_found=False,
+        )
+
     def _search(
         self,
         *,
@@ -187,11 +205,13 @@ class Client(BaseClient):
         lookup_payload: dict[str, Any],
         invalid_arguments_message: str,
         failed_message: str,
+        allow_not_found: bool = True,
     ) -> dict[str, Any]:
         try:
             return self._lookup(
                 url_suffix=url_suffix,
                 lookup_payload=lookup_payload,
+                allow_not_found=allow_not_found,
             )
         except LookupNoResultsError:
             raise
@@ -468,6 +488,8 @@ def lookup_command(
             backend_response = client.search_links(lookup_payload=lookup_payload)
         elif command == DETECTION_RULES_SEARCH_COMMAND:
             backend_response = client.search_detection_rules(lookup_payload=lookup_payload)
+        elif command == COLLECTIVE_INSIGHTS_COMMAND:
+            backend_response = client.post_collective_insights(lookup_payload=lookup_payload)
         else:
             backend_response = client.lookup_reputation(lookup_payload=lookup_payload)
     except LookupNoResultsError as err:
@@ -533,6 +555,7 @@ def main() -> None:
             *LOOKUP_REPUTATION_COMMANDS,
             LOOKUP_INTELLIGENCE_COMMAND,
             *SEARCH_COMMANDS,
+            COLLECTIVE_INSIGHTS_COMMAND,
         ):
             return_results(
                 lookup_command(

@@ -1309,6 +1309,46 @@ script:
         - contextPath: RecordedFuture.DetectionRules.rules.file_name
           description: Detection rule file name.
           type: string
+    - name: rf-collective-insight
+      description: Post a detection to Recorded Future Collective Insights.
+      arguments:
+        - name: entity_type
+          required: true
+          description: Type of the IOC (ip, hash, domain, vulnerability, or url).
+          auto: PREDEFINED
+          predefined:
+            - ip
+            - hash
+            - domain
+            - vulnerability
+            - url
+        - name: entity_name
+          required: true
+          description: Value of the IOC itself.
+        - name: entity_source_type
+          required: false
+          description: Used to describe what log source the IOC came from.
+        - name: incident_name
+          required: false
+          description: Title of the incident related to the IOC.
+        - name: incident_id
+          required: false
+          description: ID of the incident related to the IOC.
+        - name: incident_type
+          required: false
+          description: Attack vector associated with the incident (e.g., C2, Phishing).
+        - name: mitre_codes
+          required: false
+          isArray: true
+          description: List of one or more MITRE ATT&CK codes associated with the IOC.
+        - name: malwares
+          required: false
+          isArray: true
+          description: List of known malware associated with the IOC.
+      outputs:
+        - contextPath: RecordedFuture.CollectiveInsight.status
+          description: Request status.
+          type: string
 fromversion: 6.0.0
 beta: false
 tests:

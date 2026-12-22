@@ -31,6 +31,7 @@ class StubLookupClient:
     captured_intelligence_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_detection_rules_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_collective_insights_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -63,6 +64,14 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_detection_rules_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def post_collective_insights(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_collective_insights_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -876,3 +885,104 @@ def test_rf_detection_rules_handles_empty_no_records_found_action_without_output
     assert command_results[0].readable_output == "No records found"
     assert command_results[0].outputs is None
     assert command_results[0].outputs_prefix is None
+
+
+def test_lookup_command_routes_rf_collective_insight_to_collective_insights_endpoint() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.CollectiveInsight",
+                    "readable_output": "### Collective Insights Detection Submitted\nDetection for ip `8.8.8.8` was posted (status: OK).",
+                    "raw_response": {
+                        "outputs": {
+                            "status": "OK",
+                        }
+                    },
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-collective-insight",
+        command_args={
+            "entity_type": "ip",
+            "entity_name": "8.8.8.8",
+            "mitre_codes": "T1059,T1071",
+            "malwares": "Cobalt Strike",
+        },
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_collective_insights_payloads) == 1
+    assert stub_lookup_client.captured_collective_insights_payloads[0]["demisto_args"]["entity_name"] == "8.8.8.8"
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert stub_lookup_client.captured_intelligence_payloads == []
+    assert stub_lookup_client.captured_links_payloads == []
+    assert stub_lookup_client.captured_detection_rules_payloads == []
+    assert len(command_results) == 1
+    assert command_results[0].indicator is None
+    assert command_results[0].outputs_prefix == "RecordedFuture.CollectiveInsight"
+    assert command_results[0].outputs == {"status": "OK"}
+
+
+def test_rf_collective_insight_uses_safe_message_for_bfi_api_errors() -> None:
+    client = ApiErrorLookupClient(
+        status_code=500,
+        response_body={"return_error": {"message": "Failed to post detection to Collective Insights."}},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Failed to post detection to Collective Insights.",
+    ):
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-collective-insight",
+            command_args={"entity_type": "ip", "entity_name": "8.8.8.8"},
+            calling_context=None,
+        )
+
+
+def test_rf_collective_insight_does_not_expose_validation_details() -> None:
+    client = ApiErrorLookupClient(
+        status_code=422,
+        response_body={"detail": [{"msg": "raw pydantic validation detail"}]},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Invalid rf-collective-insight arguments. Please check the command arguments.",
+    ) as error:
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-collective-insight",
+            command_args={"entity_type": "ip", "entity_name": "not-an-ip"},
+            calling_context=None,
+        )
+
+    assert "raw pydantic validation detail" not in str(error.value)
+
+
+def test_rf_collective_insight_raises_error_for_backend_404() -> None:
+    client = ApiErrorLookupClient(
+        status_code=404,
+        response_body={"return_error": {"message": "Endpoint not found."}},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Endpoint not found.",
+    ):
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-collective-insight",
+            command_args={"entity_type": "ip", "entity_name": "8.8.8.8"},
+            calling_context=None,
+        )

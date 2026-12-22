@@ -892,7 +892,7 @@ def test_lookup_command_routes_rf_collective_insight_to_collective_insights_endp
         lookup_response={
             "result_actions": [
                 {
-                    "outputs_prefix": "RecordedFuture.CollectiveInsight",
+                    "outputs_prefix": "RecordedFuture.CollectiveInsights",
                     "readable_output": "### Collective Insights Detection Submitted\nDetection for ip `8.8.8.8` was posted (status: OK).",
                     "raw_response": {
                         "outputs": {
@@ -925,7 +925,7 @@ def test_lookup_command_routes_rf_collective_insight_to_collective_insights_endp
     assert stub_lookup_client.captured_detection_rules_payloads == []
     assert len(command_results) == 1
     assert command_results[0].indicator is None
-    assert command_results[0].outputs_prefix == "RecordedFuture.CollectiveInsight"
+    assert command_results[0].outputs_prefix == "RecordedFuture.CollectiveInsights"
     assert command_results[0].outputs == {"status": "OK"}
 
 

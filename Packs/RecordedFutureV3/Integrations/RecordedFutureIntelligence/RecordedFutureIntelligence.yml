@@ -1346,7 +1346,7 @@ script:
           isArray: true
           description: List of known malware associated with the IOC.
       outputs:
-        - contextPath: RecordedFuture.CollectiveInsight.status
+        - contextPath: RecordedFuture.CollectiveInsights.status
           description: Request status.
           type: string
 fromversion: 6.0.0

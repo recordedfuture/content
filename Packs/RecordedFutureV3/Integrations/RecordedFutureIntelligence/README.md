@@ -384,4 +384,4 @@ Posts a detection to Recorded Future Collective Insights.
 
 | **Path** | **Type** | **Description** |
 | --- | --- | --- |
-| RecordedFuture.CollectiveInsight.status | string | Request status. |
+| RecordedFuture.CollectiveInsights.status | string | Request status. |

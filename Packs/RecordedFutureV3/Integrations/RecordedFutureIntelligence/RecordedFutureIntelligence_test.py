@@ -30,6 +30,7 @@ class StubLookupClient:
     captured_lookup_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_intelligence_payloads: list[dict[str, Any]] = field(default_factory=list)
     captured_links_payloads: list[dict[str, Any]] = field(default_factory=list)
+    captured_detection_rules_payloads: list[dict[str, Any]] = field(default_factory=list)
     whoami_error: Exception | None = None
 
     def lookup_reputation(
@@ -54,6 +55,14 @@ class StubLookupClient:
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
         self.captured_links_payloads.append(lookup_payload)
+        return self.lookup_response
+
+    def search_detection_rules(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.captured_detection_rules_payloads.append(lookup_payload)
         return self.lookup_response
 
     def whoami(self) -> dict[str, Any]:
@@ -715,3 +724,159 @@ def test_rf_links_does_not_treat_404_in_error_text_as_not_found() -> None:
             command_args={"entity_id": "idn:404.example"},
             calling_context=None,
         )
+
+
+def test_lookup_command_routes_rf_detection_rules_to_detection_rules_endpoint() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "outputs_prefix": "RecordedFuture.DetectionRules",
+                    "outputs_key_field": "id",
+                    "readable_output": "### Detection rule result \nRule title: Detect Cobalt Strike\n",
+                    "raw_response": {
+                        "outputs": [
+                            {
+                                "id": "doc:abc123",
+                                "type": "yara",
+                                "title": "Detect Cobalt Strike",
+                                "description": "Detects Cobalt Strike beacon.",
+                                "rules": [
+                                    {
+                                        "entities": [
+                                            {
+                                                "id": "JLHNoH",
+                                                "type": "Malware",
+                                                "name": "Cobalt Strike",
+                                            }
+                                        ],
+                                        "content": "rule cobalt_strike { condition: true }",
+                                        "file_name": "cobalt_strike.yar",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-detection-rules",
+        command_args={"entity_id": "JLHNoH", "rule_types": "yara,sigma", "download_rule": "true"},
+        calling_context=None,
+    )
+
+    assert len(stub_lookup_client.captured_detection_rules_payloads) == 1
+    assert stub_lookup_client.captured_detection_rules_payloads[0]["demisto_args"]["download_rule"] == "true"
+    assert stub_lookup_client.captured_lookup_payloads == []
+    assert stub_lookup_client.captured_intelligence_payloads == []
+    assert stub_lookup_client.captured_links_payloads == []
+    assert len(command_results) == 1
+    assert command_results[0].indicator is None
+    assert command_results[0].outputs_prefix == "RecordedFuture.DetectionRules"
+    assert command_results[0].outputs_key_field == "id"
+    assert command_results[0].outputs[0]["id"] == "doc:abc123"
+
+
+def test_rf_detection_rules_returns_no_results_entry_for_backend_404() -> None:
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=NotFoundLookupClient(),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-detection-rules",
+        command_args={"entity_name": "unknown", "entity_type": "Malware"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No records found"
+
+
+def test_rf_detection_rules_surfaces_bfi_not_found_message() -> None:
+    client = ApiErrorLookupClient(
+        status_code=404,
+        response_body={"return_error": {"message": "There is no unknown of the Malware in Recorded Future."}},
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=client,
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-detection-rules",
+        command_args={"entity_name": "unknown", "entity_type": "Malware"},
+        calling_context=None,
+    )
+
+    assert command_results[0].readable_output == ("There is no unknown of the Malware in Recorded Future.")
+
+
+def test_rf_detection_rules_uses_safe_message_for_bfi_api_errors() -> None:
+    client = ApiErrorLookupClient(
+        status_code=500,
+        response_body={"return_error": {"message": "Failed to search detection rules."}},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match="Failed to search detection rules.",
+    ):
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-detection-rules",
+            command_args={"entity_id": "JLHNoH"},
+            calling_context=None,
+        )
+
+
+def test_rf_detection_rules_does_not_expose_validation_details() -> None:
+    client = ApiErrorLookupClient(
+        status_code=422,
+        response_body={"detail": [{"msg": "raw pydantic validation detail"}]},
+    )
+
+    with pytest.raises(
+        RecordedFutureIntelligence.DemistoException,
+        match=(
+            r"Invalid rf-detection-rules arguments\. "
+            r"Specify either entity_id, or entity_name together with entity_type, "
+            r"and ensure rule_types are valid \(yara, sigma, snort\)\."
+        ),
+    ) as error:
+        RecordedFutureIntelligence.lookup_command(
+            client=client,
+            demisto_params=DEFAULT_INTEGRATION_PARAMS,
+            command="rf-detection-rules",
+            command_args={"entity_id": "JLHNoH"},
+            calling_context=None,
+        )
+
+    assert "raw pydantic validation detail" not in str(error.value)
+
+
+def test_rf_detection_rules_handles_empty_no_records_found_action_without_outputs_prefix() -> None:
+    stub_lookup_client = _build_stub_lookup_client(
+        lookup_response={
+            "result_actions": [
+                {
+                    "readable_output": "No records found",
+                    "raw_response": {"outputs": []},
+                }
+            ]
+        }
+    )
+
+    command_results = RecordedFutureIntelligence.lookup_command(
+        client=cast(RecordedFutureIntelligence.Client, stub_lookup_client),
+        demisto_params=DEFAULT_INTEGRATION_PARAMS,
+        command="rf-detection-rules",
+        command_args={"entity_id": "JLHNoH"},
+        calling_context=None,
+    )
+
+    assert len(command_results) == 1
+    assert command_results[0].readable_output == "No records found"
+    assert command_results[0].outputs is None
+    assert command_results[0].outputs_prefix is None

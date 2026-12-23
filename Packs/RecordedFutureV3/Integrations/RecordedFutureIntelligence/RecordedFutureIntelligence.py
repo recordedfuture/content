@@ -14,15 +14,26 @@ STATUS_TO_RETRY = [500, 501, 502, 503, 504]
 LOOKUP_REPUTATION_PATH = "/v3/lookup/reputation"
 LOOKUP_INTELLIGENCE_PATH = "/v3/lookup/intelligence"
 LINKS_SEARCH_PATH = "/v3/links/search"
+DETECTION_RULES_SEARCH_PATH = "/v3/detection_rules/search"
 LOOKUP_REPUTATION_COMMANDS = ("ip", "domain", "url", "file", "cve")
 LOOKUP_INTELLIGENCE_COMMAND = "rf-intelligence"
 LINKS_SEARCH_COMMAND = "rf-links"
+DETECTION_RULES_SEARCH_COMMAND = "rf-detection-rules"
+SEARCH_PATHS = (LINKS_SEARCH_PATH, DETECTION_RULES_SEARCH_PATH)
+SEARCH_COMMANDS = (LINKS_SEARCH_COMMAND, DETECTION_RULES_SEARCH_COMMAND)
 
 __version__ = "1.0.0"
 INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
 INVALID_LINKS_ARGUMENTS_MESSAGE = "Invalid rf-links arguments. Please check the command arguments."
 FAILED_LINKS_SEARCH_MESSAGE = "Failed to search links."
 NO_LINKS_FOUND_MESSAGE = "No records found"
+INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE = (
+    "Invalid rf-detection-rules arguments. "
+    "Specify either entity_id, or entity_name together with entity_type, "
+    "and ensure rule_types are valid (yara, sigma, snort)."
+)
+FAILED_DETECTION_RULES_SEARCH_MESSAGE = "Failed to search detection rules."
+NO_DETECTION_RULES_FOUND_MESSAGE = "No records found"
 NO_LOOKUP_RESULTS_MESSAGE = "No results found."
 
 
@@ -59,7 +70,7 @@ def _build_user_agent_header() -> str:
         if isinstance(version, str) and version.strip():
             xsoar_version = version.strip()
 
-    return f"RecordedFutureIntelligence/{__version__} " f"(Cortex_XSOAR_{xsoar_version}; {platform.platform()})"
+    return f"RecordedFutureIntelligence/{__version__} (Cortex_XSOAR_{xsoar_version}; {platform.platform()})"
 
 
 def _is_collective_insight_enabled(
@@ -109,10 +120,17 @@ class Client(BaseClient):
             )
         except DemistoException as err:
             if _is_lookup_not_found_error(error=err):
-                message = _get_api_error_message(error=err) if url_suffix == LINKS_SEARCH_PATH else NO_LOOKUP_RESULTS_MESSAGE
-                if url_suffix == LINKS_SEARCH_PATH and message == "No results found.":
+                is_search_path = url_suffix in SEARCH_PATHS
+                message = _get_api_error_message(error=err) if is_search_path else NO_LOOKUP_RESULTS_MESSAGE
+                if is_search_path and message == "No results found.":
                     message = NO_LINKS_FOUND_MESSAGE
-                default_message = NO_LINKS_FOUND_MESSAGE if url_suffix == LINKS_SEARCH_PATH else NO_LOOKUP_RESULTS_MESSAGE
+                default_message = (
+                    NO_DETECTION_RULES_FOUND_MESSAGE
+                    if url_suffix == DETECTION_RULES_SEARCH_PATH
+                    else NO_LINKS_FOUND_MESSAGE
+                    if url_suffix == LINKS_SEARCH_PATH
+                    else NO_LOOKUP_RESULTS_MESSAGE
+                )
                 raise LookupNoResultsError(message or default_message) from err
             raise
 
@@ -147,18 +165,45 @@ class Client(BaseClient):
         *,
         lookup_payload: dict[str, Any],
     ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=LINKS_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_LINKS_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_LINKS_SEARCH_MESSAGE,
+        )
+
+    def search_detection_rules(
+        self,
+        *,
+        lookup_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._search(
+            url_suffix=DETECTION_RULES_SEARCH_PATH,
+            lookup_payload=lookup_payload,
+            invalid_arguments_message=INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE,
+            failed_message=FAILED_DETECTION_RULES_SEARCH_MESSAGE,
+        )
+
+    def _search(
+        self,
+        *,
+        url_suffix: str,
+        lookup_payload: dict[str, Any],
+        invalid_arguments_message: str,
+        failed_message: str,
+    ) -> dict[str, Any]:
         try:
             return self._lookup(
-                url_suffix=LINKS_SEARCH_PATH,
+                url_suffix=url_suffix,
                 lookup_payload=lookup_payload,
             )
         except LookupNoResultsError:
             raise
         except DemistoException as err:
             if _get_api_error_status_code(error=err) == 422:
-                raise DemistoException(INVALID_LINKS_ARGUMENTS_MESSAGE) from err
+                raise DemistoException(invalid_arguments_message) from err
             message = _get_api_error_message(error=err)
-            raise DemistoException(message or FAILED_LINKS_SEARCH_MESSAGE) from err
+            raise DemistoException(message or failed_message) from err
 
 
 def _is_lookup_not_found_error(*, error: DemistoException) -> bool:
@@ -347,7 +392,7 @@ def _create_indicator(
             ),
         )
     except (KeyError, TypeError, ValueError) as err:
-        raise DemistoException(f"{INVALID_LOOKUP_RESPONSE_MESSAGE} Invalid {indicator_type} indicator: " f"{err}") from err
+        raise DemistoException(f"{INVALID_LOOKUP_RESPONSE_MESSAGE} Invalid {indicator_type} indicator: {err}") from err
 
 
 def _build_command_results(
@@ -364,7 +409,9 @@ def _build_command_results(
     # Outputs are sent once, inside raw_response, to avoid duplicating them
     # (same convention as the Recorded Future Alerts integration).
     if isinstance(raw_response, dict) and "outputs" in raw_response:
-        kwargs.setdefault("outputs", raw_response["outputs"])
+        outputs = raw_response["outputs"]
+        if outputs or "outputs_prefix" in kwargs:
+            kwargs.setdefault("outputs", outputs)
     if indicator is not None:
         kwargs["indicator"] = indicator
     return CommandResults(**kwargs)
@@ -423,10 +470,12 @@ def lookup_command(
             backend_response = client.lookup_intelligence(lookup_payload=lookup_payload)
         elif command == LINKS_SEARCH_COMMAND:
             backend_response = client.search_links(lookup_payload=lookup_payload)
+        elif command == DETECTION_RULES_SEARCH_COMMAND:
+            backend_response = client.search_detection_rules(lookup_payload=lookup_payload)
         else:
             backend_response = client.lookup_reputation(lookup_payload=lookup_payload)
     except LookupNoResultsError as err:
-        message = str(err) if command == LINKS_SEARCH_COMMAND else NO_LOOKUP_RESULTS_MESSAGE
+        message = str(err) if command in SEARCH_COMMANDS else NO_LOOKUP_RESULTS_MESSAGE
         return [_build_no_results_command_result(message=message)]
 
     return _process_lookup_response(lookup_response=backend_response)
@@ -487,7 +536,7 @@ def main() -> None:
         elif command in (
             *LOOKUP_REPUTATION_COMMANDS,
             LOOKUP_INTELLIGENCE_COMMAND,
-            LINKS_SEARCH_COMMAND,
+            *SEARCH_COMMANDS,
         ):
             return_results(
                 lookup_command(

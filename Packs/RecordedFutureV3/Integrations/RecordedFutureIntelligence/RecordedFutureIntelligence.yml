@@ -1304,7 +1304,7 @@ script:
           description: Recorded Future entity name associated with the detection rule.
           type: string
         - contextPath: RecordedFuture.DetectionRules.rules.content
-          description: Detection rule content.
+          description: Detection rule content (only returned when download_rule is true).
           type: string
         - contextPath: RecordedFuture.DetectionRules.rules.file_name
           description: Detection rule file name.

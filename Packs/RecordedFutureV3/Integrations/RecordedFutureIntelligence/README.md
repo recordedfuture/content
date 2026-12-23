@@ -355,5 +355,5 @@ Searches Recorded Future detection rules (YARA, Sigma, Snort) for an entity by e
 | RecordedFuture.DetectionRules.rules.entities.id | string | Recorded Future entity ID associated with the detection rule. |
 | RecordedFuture.DetectionRules.rules.entities.type | string | Recorded Future entity type associated with the detection rule. |
 | RecordedFuture.DetectionRules.rules.entities.name | string | Recorded Future entity name associated with the detection rule. |
-| RecordedFuture.DetectionRules.rules.content | string | Detection rule content. |
+| RecordedFuture.DetectionRules.rules.content | string | Detection rule content (only returned when download_rule is true). |
 | RecordedFuture.DetectionRules.rules.file_name | string | Detection rule file name. |

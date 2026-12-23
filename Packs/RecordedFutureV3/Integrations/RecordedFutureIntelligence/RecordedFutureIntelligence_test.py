@@ -839,7 +839,11 @@ def test_rf_detection_rules_does_not_expose_validation_details() -> None:
 
     with pytest.raises(
         RecordedFutureIntelligence.DemistoException,
-        match="Invalid rf-detection-rules arguments. Please check the command arguments.",
+        match=(
+            r"Invalid rf-detection-rules arguments\. "
+            r"Specify either entity_id, or entity_name together with entity_type, "
+            r"and ensure rule_types are valid \(yara, sigma, snort\)\."
+        ),
     ) as error:
         RecordedFutureIntelligence.lookup_command(
             client=client,

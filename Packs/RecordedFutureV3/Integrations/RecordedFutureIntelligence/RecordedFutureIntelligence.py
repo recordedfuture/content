@@ -27,7 +27,11 @@ INVALID_LOOKUP_RESPONSE_MESSAGE = "Invalid lookup response."
 INVALID_LINKS_ARGUMENTS_MESSAGE = "Invalid rf-links arguments. Please check the command arguments."
 FAILED_LINKS_SEARCH_MESSAGE = "Failed to search links."
 NO_LINKS_FOUND_MESSAGE = "No records found"
-INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE = "Invalid rf-detection-rules arguments. Please check the command arguments."
+INVALID_DETECTION_RULES_ARGUMENTS_MESSAGE = (
+    "Invalid rf-detection-rules arguments. "
+    "Specify either entity_id, or entity_name together with entity_type, "
+    "and ensure rule_types are valid (yara, sigma, snort)."
+)
 FAILED_DETECTION_RULES_SEARCH_MESSAGE = "Failed to search detection rules."
 NO_DETECTION_RULES_FOUND_MESSAGE = "No records found"
 NO_LOOKUP_RESULTS_MESSAGE = "No results found."
